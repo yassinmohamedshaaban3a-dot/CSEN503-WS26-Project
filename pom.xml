@@ -13,5 +13,15 @@
 <artifactId>messaging.system</artifactId>
 <version>1.0.0</version>
 
+<!-- Inherits default configurations and dependency versions from Spring Boot -->
+<parent>
+<groupId>org.springframework.boot</groupId>
+<artifactId>spring-boot-starter-parent</artifactId>
+<version>3.5.7</version>
+<relativePath/> 
+
+</parent>
+
+
 
 </project>
