@@ -19,3 +19,34 @@
     </div>
     <p id="authError" class="error"></p>
   </section>
+  
+<!-- CHAT SCREEN -->
+  <section id="chat" class="screen hidden">
+    <header>
+      <span id="me"></span>
+      <span id="status" class="badge offline">offline</span>
+      <select id="mode" title="Transport">
+        <option value="server">Client-Server</option>
+        <option value="p2p">P2P</option>
+      </select>
+    </header>
+    <main>
+      <aside>
+        <form id="newChat"><input id="peerName" placeholder="Chat with…"><button>Open</button></form>
+        <ul id="contacts"></ul>
+      </aside>
+      <div class="pane">
+        <div id="chatTitle">Select or open a chat</div>
+        <input id="secret" placeholder="Shared chat key (enables encryption)" type="password">
+        <ul id="messages"></ul>
+        <form id="composer"><input id="text" placeholder="Message" autocomplete="off"><button>Send</button></form>
+        <small id="latency"></small>
+      </div>
+    </main>
+  </section>
+
+  <script src="encryption.js"></script>
+  <script src="peer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
