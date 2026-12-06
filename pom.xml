@@ -27,6 +27,16 @@
     <java.version>21</java.version>
  </properties>
 
+   <!-- Dependencies required by the messaging system -->
+    <dependencies>
+
+        <!-- Provides HTTP server and web application support -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+    </dependencies>
 
 
 </project>
