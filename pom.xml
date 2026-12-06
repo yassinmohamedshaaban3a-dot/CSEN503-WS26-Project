@@ -8,7 +8,10 @@
     <!-- Defines the Maven project model version -->
     <modelVersion>4.0.0</modelVersion>
 
-
+<!--identifies the  project-->
+<groupId>com.messaging</groupId>
+<artifactId>messaging.system</artifactId>
+<version>1.0.0</version>
 
 
 </project>
