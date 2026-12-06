@@ -1,0 +1,21 @@
+!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relay Chat</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <!-- AUTH SCREEN -->
+  <section id="auth" class="screen">
+    <h1>Relay</h1>
+    <input id="username" placeholder="Username" autocomplete="username">
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <div class="row">
+      <button id="btnLogin">Log in</button>
+      <button id="btnRegister" class="ghost">Create account</button>
+    </div>
+    <p id="authError" class="error"></p>
+  </section>
