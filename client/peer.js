@@ -15,3 +15,15 @@ function p2pWire(conn) {
   conn.on('data', d => P2P.onData(d));
   conn.on('close', () => delete P2P.conns[conn.peer]);
 }
+
+function p2pSend(to, msg) {
+  return new Promise((resolve, reject) => {
+    const id = 'csen503-' + to;
+    let c = P2P.conns[id];
+    if (c && c.open) { c.send(msg); return resolve(); }
+    c = P2P.peer.connect(id, { reliable: true });
+    p2pWire(c);
+    c.on('open', () => { c.send(msg); resolve(); });
+    setTimeout(() => reject(new Error('peer unreachable')), 5000);
+  });
+}
