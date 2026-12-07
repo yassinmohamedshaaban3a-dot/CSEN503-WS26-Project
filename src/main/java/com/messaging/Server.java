@@ -1,11 +1,18 @@
 package com.messaging;
 
+import java.net.URI;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+import com.messaging.messaging.ClientManager;
+import com.messaging.protocol.CustomProtocol;
+import com.messaging.protocol.JsonProtocol;
+import com.messaging.protocol.Message;
 
 /**
  * The WebSocket server. Spring (with its built-in Tomcat) accepts the TCP connections
@@ -16,15 +23,35 @@ public class Server extends TextWebSocketHandler {
 
     private static final Logger log = LoggerFactory.getLogger(Server.class);
 
+    // The two ways a client can write its messages. Which one is used depends on the address
+    // the client connected to: /ws is JSON, /ws/custom is CSP/1.
+    private final Message.Protocol json = new JsonProtocol();
+    private final Message.Protocol custom = new CustomProtocol();
+
+    private final ClientManager clients;
+
+    public Server(ClientManager clients) {
+        this.clients = clients;
+    }
+
     /** A phone connected: the TCP connection and the WebSocket handshake are done. */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        log.info("Client connected: {}", session.getId());
+        Message.Protocol protocol = chooseProtocol(session);
+        clients.add(session, protocol);
+        log.info("Client connected: {} using {}", session.getId(), protocol.name());
     }
 
     /** The connection ended: the user left, the Wi-Fi dropped, the tab was closed ... */
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        clients.remove(session.getId());
         log.info("Client disconnected: {} (code {})", session.getId(), status.getCode());
+    }
+
+    private Message.Protocol chooseProtocol(WebSocketSession session) {
+        URI address = session.getUri();
+        boolean wantsCustom = address != null && address.getPath().endsWith("/custom");
+        return wantsCustom ? custom : json;
     }
 }
