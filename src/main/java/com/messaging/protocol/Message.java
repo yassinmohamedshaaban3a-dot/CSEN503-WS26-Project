@@ -11,6 +11,9 @@ public class Message {
     private String id;          // unique id made by the sender, used to spot duplicates
     private String from;        // username of the sender
     private String to;          // username of the receiver
+    private Long ts;            // time in milliseconds, set by the server when it stores the message
+    private String iv;          // encryption IV, only set when the payload is encrypted
+    private String payload;     // the text (or ciphertext, password, reason ... depending on the type)
 
     public Message() { }
 
@@ -29,4 +32,13 @@ public class Message {
 
     public String getTo() { return to; }
     public void setTo(String to) { this.to = to; }
+
+    public Long getTs() { return ts; }
+    public void setTs(Long ts) { this.ts = ts; }
+
+    public String getIv() { return iv; }
+    public void setIv(String iv) { this.iv = iv; }
+
+    public String getPayload() { return payload; }
+    public void setPayload(String payload) { this.payload = payload; }
 }
