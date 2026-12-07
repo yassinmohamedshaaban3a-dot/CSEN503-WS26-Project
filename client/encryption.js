@@ -19,3 +19,9 @@ async function encryptText(key, text) {
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(text));
   return { iv: b64(iv), ct: b64(ct) };
 }
+
+// Throws if the key is wrong or data was tampered with (GCM authentication).
+async function decryptText(key, iv, ct) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, key, unb64(ct));
+  return dec.decode(pt);
+}
