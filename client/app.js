@@ -56,3 +56,17 @@ function onP2P(m) {
   store(m).then(render);
   p2pSend(m.from, { type: 'ACK', id: m.id, from: S.user, to: m.from });
 }
+
+// Decrypt (if possible), de-duplicate by id, file under the other party's chat.
+async function store(m) {
+  if (S.seen.has(m.id)) return;
+  S.seen.add(m.id); S.lastTs = Math.max(S.lastTs, m.ts || 0);
+  const other = m.from === S.user ? m.to : m.from;
+  let text = m.payload;
+  if (m.iv) {
+    const k = S.keys[other];
+    try { text = k ? await decryptText(k, m.iv, m.payload) : '🔒 encrypted (enter chat key)'; }
+    catch { text = '🔒 could not decrypt (wrong key?)'; }
+  }
+  (S.chats[other] ||= []).push({ id: m.id, mine: m.from === S.user, text, ts: m.ts });
+}
