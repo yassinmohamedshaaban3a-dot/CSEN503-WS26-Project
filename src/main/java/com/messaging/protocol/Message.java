@@ -1,5 +1,8 @@
 package com.messaging.protocol;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * One chat or control message. The same object is used whichever protocol
  * (JSON or CSP/1) carries it over the network.
@@ -14,6 +17,9 @@ public class Message {
     private Long ts;            // time in milliseconds, set by the server when it stores the message
     private String iv;          // encryption IV, only set when the payload is encrypted
     private String payload;     // the text (or ciphertext, password, reason ... depending on the type)
+
+    // Only used by HISTORY messages: the old messages being sent to the client.
+    private List<Message> history = new ArrayList<>();
 
     public Message() { }
 
@@ -41,4 +47,7 @@ public class Message {
 
     public String getPayload() { return payload; }
     public void setPayload(String payload) { this.payload = payload; }
+
+    public List<Message> getHistory() { return history; }
+    public void setHistory(List<Message> history) { this.history = history; }
 }
