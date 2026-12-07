@@ -20,5 +20,19 @@ public enum MessageType {
     MESSAGE,
 
     /** "I received message id". The server passes it on to the sender of that message. */
-    ACK
+    ACK,
+
+    // ----- sent by the server only -----
+
+    /** Login or registration worked. */
+    AUTH_OK,
+
+    /** Login, registration or sync was refused. payload = the reason. */
+    AUTH_FAIL,
+
+    /** The old messages of a user. The list is in Message.getHistory(). */
+    HISTORY,
+
+    /** "Message id is stored on the server". Sent back to the sender of that message. */
+    SERVER_ACK
 }
