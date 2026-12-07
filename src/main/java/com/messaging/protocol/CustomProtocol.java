@@ -1,5 +1,6 @@
 package com.messaging.protocol;
 
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
@@ -30,6 +31,7 @@ public class CustomProtocol implements Message.Protocol {
 
     private static final String MAGIC = "CSP1";
     private static final String SEPARATOR = "|";
+    private static final int FIELD_COUNT = 8;   // "CSP1" + the 7 fields of a Message
 
     @Override
     public String name() {
@@ -65,6 +67,55 @@ public class CustomProtocol implements Message.Protocol {
 
     @Override
     public Message decode(String text) throws Message.BadFrameException {
-        throw new UnsupportedOperationException("decoding is added in the next step");
+        // The -1 keeps empty fields at the end ("a||" must still give 3 fields).
+        String[] fields = text.split("\\|", -1);
+
+        if (fields.length != FIELD_COUNT) {
+            throw new Message.BadFrameException("expected " + FIELD_COUNT + " fields but got " + fields.length);
+        }
+        if (!fields[0].equals(MAGIC)) {
+            throw new Message.BadFrameException("a CSP/1 frame must start with " + MAGIC);
+        }
+
+        Message message = new Message(readType(fields[1]));
+        message.setId(unescape(fields[2]));
+        message.setFrom(unescape(fields[3]));
+        message.setTo(unescape(fields[4]));
+        message.setTs(readTimestamp(fields[5]));
+        message.setIv(unescape(fields[6]));
+        message.setPayload(unescape(fields[7]));
+        return message;
+    }
+
+    private MessageType readType(String name) throws Message.BadFrameException {
+        try {
+            return MessageType.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            throw new Message.BadFrameException("unknown type " + name);
+        }
+    }
+
+    private Long readTimestamp(String field) throws Message.BadFrameException {
+        if (field.isEmpty()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(field);
+        } catch (NumberFormatException e) {
+            throw new Message.BadFrameException("ts must be a number");
+        }
+    }
+
+    /** Undoes escape(). An empty field means "not set", so it becomes null. */
+    private String unescape(String field) throws Message.BadFrameException {
+        if (field.isEmpty()) {
+            return null;
+        }
+        try {
+            // A '+' in the text is a real plus sign here (the browser sends it as %2B), not a space.
+            return URLDecoder.decode(field.replace("+", "%2B"), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            throw new Message.BadFrameException("bad percent-code in a field");
+        }
     }
 }
