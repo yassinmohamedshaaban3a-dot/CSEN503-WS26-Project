@@ -3,6 +3,8 @@ package com.messaging.protocol;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Protocol 2: CSP/1 ("Chat Simple Protocol"), a text format we designed ourselves.
@@ -43,6 +45,10 @@ public class CustomProtocol implements Message.Protocol {
     @Override
     public String encode(Message message) {
         String ts = message.getTs() == null ? "" : message.getTs().toString();
+        String payload = message.getPayload();
+        if (message.getType() == MessageType.HISTORY) {
+            payload = encodeHistory(message);
+        }
         return String.join(SEPARATOR,
                 MAGIC,
                 message.getType().name(),
@@ -51,7 +57,19 @@ public class CustomProtocol implements Message.Protocol {
                 escape(message.getTo()),
                 ts,
                 escape(message.getIv()),
-                escape(message.getPayload()));
+                escape(payload));
+    }
+
+    /**
+     * A HISTORY message has no text payload. Its old messages are written as CSP/1 frames,
+     * one per line, and that block of lines becomes the payload field.
+     */
+    private String encodeHistory(Message history) {
+        List<String> frames = new ArrayList<>();
+        for (Message oldMessage : history.getHistory()) {
+            frames.add(encode(oldMessage));
+        }
+        return String.join("\n", frames);
     }
 
     /** Makes a field safe to put between separators. A field that is not set becomes empty. */
@@ -83,8 +101,24 @@ public class CustomProtocol implements Message.Protocol {
         message.setTo(unescape(fields[4]));
         message.setTs(readTimestamp(fields[5]));
         message.setIv(unescape(fields[6]));
-        message.setPayload(unescape(fields[7]));
+
+        String payload = unescape(fields[7]);
+        if (message.getType() == MessageType.HISTORY) {
+            decodeHistory(message, payload);
+        } else {
+            message.setPayload(payload);
+        }
         return message;
+    }
+
+    /** Reads the frames (one per line) that encodeHistory() wrote into the payload. */
+    private void decodeHistory(Message history, String payload) throws Message.BadFrameException {
+        if (payload == null) {
+            return;   // an empty history
+        }
+        for (String frame : payload.split("\n")) {
+            history.getHistory().add(decode(frame));
+        }
     }
 
     private MessageType readType(String name) throws Message.BadFrameException {
