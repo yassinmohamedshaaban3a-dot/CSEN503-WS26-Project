@@ -39,6 +39,18 @@ public class Message {
         return message;
     }
 
+    public static Message serverAck(String id) {
+        Message message = new Message(MessageType.SERVER_ACK);
+        message.setId(id);
+        return message;
+    }
+
+    public static Message history(List<Message> oldMessages) {
+        Message message = new Message(MessageType.HISTORY);
+        message.setHistory(oldMessages);
+        return message;
+    }
+
     public MessageType getType() { return type; }
     public void setType(MessageType type) { this.type = type; }
 
