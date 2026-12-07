@@ -16,6 +16,7 @@ import com.messaging.messaging.MessageRouter;
 import com.messaging.protocol.CustomProtocol;
 import com.messaging.protocol.JsonProtocol;
 import com.messaging.protocol.Message;
+import com.messaging.statistics.ServerStatistics;
 
 /**
  * The WebSocket server. Spring (with its built-in Tomcat) accepts the TCP connections
@@ -34,9 +35,12 @@ public class Server extends TextWebSocketHandler {
     private final ClientManager clients;
     private final MessageRouter router;
 
-    public Server(ClientManager clients, MessageRouter router) {
+    private final ServerStatistics statistics;
+
+    public Server(ClientManager clients, MessageRouter router, ServerStatistics statistics) {
         this.clients = clients;
         this.router = router;
+        this.statistics = statistics;
     }
 
     /** A phone connected: the TCP connection and the WebSocket handshake are done. */
@@ -44,6 +48,7 @@ public class Server extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession session) {
         Message.Protocol protocol = chooseProtocol(session);
         clients.add(session, protocol);
+        statistics.connectionOpened();
         log.info("Client connected: {} using {}", session.getId(), protocol.name());
     }
 
@@ -55,11 +60,14 @@ public class Server extends TextWebSocketHandler {
             return;   // the connection was closed a moment ago
         }
 
+        statistics.frameReceived(frame.getPayloadLength());
+
         Message message;
         try {
             message = client.getProtocol().decode(frame.getPayload());
         } catch (Message.BadFrameException e) {
             // Only this frame is thrown away. The connection stays open for the next ones.
+            statistics.badFrame();
             log.warn("Ignored a bad frame from {}: {}", session.getId(), e.getMessage());
             return;
         }
@@ -76,7 +84,9 @@ public class Server extends TextWebSocketHandler {
     /** The connection ended: the user left, the Wi-Fi dropped, the tab was closed ... */
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        clients.remove(session.getId());
+        if (clients.remove(session.getId()) != null) {
+            statistics.connectionClosed();
+        }
         log.info("Client disconnected: {} (code {})", session.getId(), status.getCode());
     }
 
