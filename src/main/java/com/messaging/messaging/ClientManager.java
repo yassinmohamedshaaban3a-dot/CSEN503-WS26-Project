@@ -100,4 +100,19 @@ public class ClientManager {
             return false;
         }
     }
+
+    /** Sends the message to every open connection of the user. Returns how many received it. */
+    public int sendToUser(String user, Message message) {
+        Set<Client> connections = clientsByUser.get(user);
+        if (connections == null) {
+            return 0;
+        }
+        int delivered = 0;
+        for (Client client : connections) {
+            if (send(client, message)) {
+                delivered++;
+            }
+        }
+        return delivered;
+    }
 }
