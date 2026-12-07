@@ -20,6 +20,7 @@ import com.messaging.messaging.ClientManager.Client;
 import com.messaging.protocol.JsonProtocol;
 import com.messaging.protocol.Message;
 import com.messaging.protocol.MessageType;
+import com.messaging.statistics.ServerStatistics;
 
 class MessageRouterTest {
 
@@ -50,7 +51,7 @@ class MessageRouterTest {
 
     @BeforeEach
     void startAnEmptyServer() {
-        clients = new ClientManager();
+        clients = new ClientManager(new ServerStatistics());
         router = new MessageRouter(clients, new DeliveryManager());
     }
 

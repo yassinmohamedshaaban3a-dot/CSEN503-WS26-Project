@@ -13,6 +13,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 
 import com.messaging.protocol.Message;
+import com.messaging.statistics.ServerStatistics;
 
 /**
  * Keeps track of every open connection (called a "client" here).
@@ -54,6 +55,12 @@ public class ClientManager {
     // (for example the same account open on a phone and in a laptop tab).
     private final Map<String, Set<Client>> clientsByUser = new ConcurrentHashMap<>();
 
+    private final ServerStatistics statistics;
+
+    public ClientManager(ServerStatistics statistics) {
+        this.statistics = statistics;
+    }
+
     public Client add(WebSocketSession session, Message.Protocol protocol) {
         Client client = new Client(session, protocol);
         clientsBySessionId.put(session.getId(), client);
@@ -94,6 +101,7 @@ public class ClientManager {
         try {
             String frame = client.getProtocol().encode(message);
             client.session.sendMessage(new TextMessage(frame));
+            statistics.frameSent(frame.length());
             return true;
         } catch (IOException | RuntimeException e) {
             log.warn("Could not send {} to client {}: {}", message.getType(), client.getId(), e.getMessage());
