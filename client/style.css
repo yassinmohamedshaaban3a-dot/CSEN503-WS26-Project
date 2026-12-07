@@ -1,0 +1,31 @@
+:root{--bg:#10151c;--panel:#18202b;--line:#2a3544;--text:#e8edf3;--muted:#8a97a8;--accent:#4cc9a7;--mine:#1f4d45;--err:#ff7b7b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;height:100dvh}
+.hidden{display:none!important}
+.screen{height:100%;display:flex;flex-direction:column}
+#auth{max-width:340px;margin:0 auto;justify-content:center;gap:12px;padding:24px}
+#auth h1{font-size:2.4rem;margin:0 0 8px}
+input,select,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+button{background:var(--accent);color:#06241d;border:0;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px}.row button{flex:1}
+.error{color:var(--err);min-height:1.2em;margin:0}
+header{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+#me{flex:1;font-weight:600}
+.badge{padding:3px 10px;border-radius:99px;font-size:.8rem}
+.badge.online{background:#14463a;color:#7ff0cf}.badge.offline{background:#4a2326;color:#ffb3b3}
+main{flex:1;display:flex;min-height:0}
+aside{width:200px;border-right:1px solid var(--line);padding:10px;overflow:auto}
+#newChat{display:flex;gap:6px}#newChat input{min-width:0;width:100%}
+#contacts{list-style:none;padding:0}
+#contacts li{padding:8px;border-radius:8px;cursor:pointer}#contacts li.active{background:var(--panel)}
+.pane{flex:1;display:flex;flex-direction:column;padding:10px;min-width:0}
+#chatTitle{font-weight:600;margin-bottom:6px}
+#messages{flex:1;overflow:auto;list-style:none;padding:0;display:flex;flex-direction:column;gap:6px}
+#messages li{max-width:75%;padding:8px 12px;border-radius:12px;background:var(--panel);word-break:break-word}
+#messages li.mine{align-self:flex-end;background:var(--mine)}
+#messages li small{display:block;color:var(--muted);font-size:.7rem}
+#composer{display:flex;gap:6px;margin-top:8px}#composer input{flex:1}
+small#latency{color:var(--muted);margin-top:4px}
+@media(max-width:600px){aside{width:110px}}
