@@ -27,6 +27,18 @@ public class Message {
         this.type = type;
     }
 
+    // ----- shortcuts for the replies the server sends -----
+
+    public static Message authOk() {
+        return new Message(MessageType.AUTH_OK);
+    }
+
+    public static Message authFail(String reason) {
+        Message message = new Message(MessageType.AUTH_FAIL);
+        message.setPayload(reason);
+        return message;
+    }
+
     public MessageType getType() { return type; }
     public void setType(MessageType type) { this.type = type; }
 
