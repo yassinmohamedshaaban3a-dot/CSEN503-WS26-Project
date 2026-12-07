@@ -1,0 +1,24 @@
+// app.js - UI logic, WebSocket client, mode switching, history and reconnection.
+// types: REGISTER, LOGIN, AUTH_OK, AUTH_FAIL, MESSAGE, HISTORY, ACK, SYNC
+const WS_URL = `ws://${location.hostname}:8080/ws`;
+const $ = id => document.getElementById(id);
+const S = { user: null, ws: null, mode: 'server', active: null, chats: {}, seen: new Set(),
+            keys: {}, sentAt: {}, retry: 0, lastTs: 0, pending: null };
+
+// ---------- WebSocket with auto-reconnect ----------
+function connect() {
+  S.ws = new WebSocket(WS_URL);
+  S.ws.onopen = () => {
+    S.retry = 0; setStatus('online');
+    if (S.pending) { wsSend(S.pending); S.pending = null; }
+    else if (S.user) wsSend({ type: 'SYNC', from: S.user, ts: S.lastTs }); // fetch what we missed
+  };
+  S.ws.onmessage = e => handle(JSON.parse(e.data));
+  S.ws.onclose = () => { setStatus('offline'); setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 8000)); };
+}
+const wsSend = o => S.ws && S.ws.readyState === 1 && S.ws.send(JSON.stringify(o));
+
+function setStatus(t) {
+  const b = $('status'); b.textContent = t;
+  b.className = 'badge ' + (t.startsWith('online') || t === 'p2p ready' ? 'online' : 'offline');
+}
