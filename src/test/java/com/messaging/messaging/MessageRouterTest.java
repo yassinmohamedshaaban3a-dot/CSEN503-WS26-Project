@@ -46,13 +46,15 @@ class MessageRouterTest {
         boolean got(MessageType type) { return received.stream().anyMatch(m -> m.getType() == type); }
     }
 
+    private ServerStatistics statistics;
     private ClientManager clients;
     private MessageRouter router;
 
     @BeforeEach
     void startAnEmptyServer() {
-        clients = new ClientManager(new ServerStatistics());
-        router = new MessageRouter(clients, new DeliveryManager());
+        statistics = new ServerStatistics();
+        clients = new ClientManager(statistics);
+        router = new MessageRouter(clients, new DeliveryManager(), statistics);
     }
 
     private Message of(MessageType type, String from, String to, String id, String payload) {
@@ -135,6 +137,8 @@ class MessageRouterTest {
         long forwarded = bob.received.stream().filter(m -> m.getType() == MessageType.MESSAGE).count();
         assertEquals(2, serverAcks);
         assertEquals(1, forwarded);
+        assertEquals(1L, statistics.stats().get("messagesStored"));
+        assertEquals(1L, statistics.stats().get("duplicatesIgnored"));
     }
 
     @Test
