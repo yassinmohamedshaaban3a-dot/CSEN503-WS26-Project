@@ -50,3 +50,9 @@ async function handle(m) {
     if (t) { $('latency').textContent = `Round-trip (${S.mode}): ${(performance.now() - t).toFixed(1)} ms`; delete S.sentAt[m.id]; }
   }
 }
+
+function onP2P(m) {
+  if (m.type === 'ACK') return handle(m);
+  store(m).then(render);
+  p2pSend(m.from, { type: 'ACK', id: m.id, from: S.user, to: m.from });
+}
