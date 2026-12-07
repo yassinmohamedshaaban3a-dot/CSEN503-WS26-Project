@@ -75,6 +75,12 @@ public class Message {
     public List<Message> getHistory() { return history; }
     public void setHistory(List<Message> history) { this.history = history; }
 
+    /** Short text for the server log. The payload is left out on purpose: it may be a password. */
+    @Override
+    public String toString() {
+        return type + " id=" + id + " from=" + from + " to=" + to;
+    }
+
     /**
      * A way of writing a Message as text and reading it back.
      * JsonProtocol and CustomProtocol both implement it, so the rest of the server
