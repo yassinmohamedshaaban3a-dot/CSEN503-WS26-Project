@@ -31,3 +31,22 @@ function auth(type) {
 }
 $('btnLogin').onclick = () => auth('LOGIN');
 $('btnRegister').onclick = () => auth('REGISTER');
+
+// ---------- Incoming messages ----------
+async function handle(m) {
+  if (m.type === 'AUTH_OK') {
+    $('auth').classList.add('hidden'); $('chat').classList.remove('hidden');
+    $('me').textContent = S.user; p2pStart(S.user, onP2P, () => {});
+  } else if (m.type === 'AUTH_FAIL') {
+    $('authError').textContent = m.payload || 'Login failed.'; S.user = null;
+  } else if (m.type === 'HISTORY') {
+    for (const x of m.payload) await store(x);          // dedupe makes replays safe
+    render();
+  } else if (m.type === 'MESSAGE') {
+    await store(m); render();
+    wsSend({ type: 'ACK', id: m.id, from: S.user, to: m.from });
+  } else if (m.type === 'ACK') {
+    const t = S.sentAt[m.id];
+    if (t) { $('latency').textContent = `Round-trip (${S.mode}): ${(performance.now() - t).toFixed(1)} ms`; delete S.sentAt[m.id]; }
+  }
+}
