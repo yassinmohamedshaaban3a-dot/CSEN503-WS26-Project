@@ -9,3 +9,9 @@ function p2pStart(username, onData, onStatus) {
   P2P.peer.on('connection', c => p2pWire(c));          // incoming connection
   P2P.peer.on('error', e => onStatus('p2p error: ' + e.type));
 }
+
+function p2pWire(conn) {
+  conn.on('open', () => { P2P.conns[conn.peer] = conn; });
+  conn.on('data', d => P2P.onData(d));
+  conn.on('close', () => delete P2P.conns[conn.peer]);
+}
