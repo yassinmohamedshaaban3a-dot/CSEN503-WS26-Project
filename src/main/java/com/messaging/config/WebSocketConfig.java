@@ -10,7 +10,8 @@ import com.messaging.Server;
 /**
  * Tells Spring which WebSocket address is handled by which class.
  *
- *     ws://<laptop-ip>:8080/ws      ->  Server
+ *     ws://<laptop-ip>:8080/ws          ->  Server, messages written as JSON
+ *     ws://<laptop-ip>:8080/ws/custom   ->  Server, messages written as CSP/1
  */
 @Configuration
 @EnableWebSocket
@@ -25,6 +26,6 @@ public class WebSocketConfig implements WebSocketConfigurer {
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         // The phones load the page from the laptop's IP address, so any origin is allowed.
-        registry.addHandler(server, "/ws").setAllowedOriginPatterns("*");
+        registry.addHandler(server, "/ws", "/ws/custom").setAllowedOriginPatterns("*");
     }
 }
