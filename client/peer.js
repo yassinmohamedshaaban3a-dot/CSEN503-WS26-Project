@@ -1,29 +1,37 @@
-// peer.js - PeerJS wrapper for direct browser-to-browser messaging.
-// Uses the default PeerJS cloud server for signaling only; messages go peer-to-peer.
-const P2P = { peer: null, conns: {}, onData: null, onStatus: null };
+A// peer.js - PeerJS wrapper. Signaling server runs on the laptop: npx peerjs --port 9000 --path /peerjs
+const PEER_CFG = { host: location.hostname, port: 9000, path: '/peerjs', secure: location.protocol === 'https:' };
+const P2P = { peer: null, conns: {}, onData: null, onStatus: () => {}, waiting: {} };
 
 function p2pStart(username, onData, onStatus) {
+  if (P2P.peer) return;                                   // start only once
   P2P.onData = onData; P2P.onStatus = onStatus;
-  P2P.peer = new Peer('csen503-' + username);          // prefix avoids ID clashes on the public server
-  P2P.peer.on('open', () => onStatus('p2p ready'));
-  P2P.peer.on('connection', c => p2pWire(c));          // incoming connection
-  P2P.peer.on('error', e => onStatus('p2p error: ' + e.type));
+  const p = P2P.peer = new Peer('csen503-' + username, PEER_CFG);
+  p.on('open', () => onStatus('p2p ready'));
+  p.on('connection', c => p2pWire(c));
+  p.on('disconnected', () => { onStatus('p2p reconnecting…'); if (!p.destroyed) p.reconnect(); });
+  p.on('error', e => {
+    if (e.type === 'peer-unavailable') {                  // fail the pending send immediately
+      for (const id in P2P.waiting) if (String(e.message).includes(id)) { P2P.waiting[id](new Error('user is offline')); delete P2P.waiting[id]; }
+    } else onStatus('p2p error: ' + e.type);
+  });
 }
+function p2pStop() { if (P2P.peer) P2P.peer.destroy(); P2P.peer = null; P2P.conns = {}; }
 
 function p2pWire(conn) {
   conn.on('open', () => { P2P.conns[conn.peer] = conn; });
   conn.on('data', d => P2P.onData(d));
   conn.on('close', () => delete P2P.conns[conn.peer]);
 }
-
 function p2pSend(to, msg) {
   return new Promise((resolve, reject) => {
-    const id = 'csen503-' + to;
-    let c = P2P.conns[id];
-    if (c && c.open) { c.send(msg); return resolve(); }
-    c = P2P.peer.connect(id, { reliable: true });
+    if (!P2P.peer) return reject(new Error('P2P not started'));
+    const id = 'csen503-' + to, c0 = P2P.conns[id];
+    if (c0 && c0.open) { c0.send(msg); return resolve(); }
+    const c = P2P.peer.connect(id, { reliable: true });
     p2pWire(c);
-    c.on('open', () => { c.send(msg); resolve(); });
-    setTimeout(() => reject(new Error('peer unreachable')), 5000);
+    P2P.waiting[id] = reject;
+    c.on('open', () => { delete P2P.waiting[id]; c.send(msg); resolve(); });
+    setTimeout(() => { if (P2P.waiting[id]) { delete P2P.waiting[id]; reject(new Error('peer unreachable')); } }, 5000);
   });
 }
+
