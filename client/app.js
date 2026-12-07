@@ -70,3 +70,19 @@ async function store(m) {
   }
   (S.chats[other] ||= []).push({ id: m.id, mine: m.from === S.user, text, ts: m.ts });
 }
+
+// ---------- Sending ----------
+$('composer').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('text').value.trim(); if (!text || !S.active) return;
+  const m = { type: 'MESSAGE', id: crypto.randomUUID(), from: S.user, to: S.active, ts: Date.now(), payload: text };
+  const key = S.keys[S.active];
+  if (key) { const c = await encryptText(key, text); m.payload = c.ct; m.iv = c.iv; }   // server only sees ciphertext
+  S.sentAt[m.id] = performance.now();
+  try {
+    if (S.mode === 'p2p') await p2pSend(S.active, m); else wsSend(m);
+  } catch (err) { $('latency').textContent = 'Send failed: ' + err.message; return; }
+  S.seen.add(m.id); S.lastTs = Math.max(S.lastTs, m.ts);
+  (S.chats[S.active] ||= []).push({ id: m.id, mine: true, text, ts: m.ts });
+  $('text').value = ''; render();
+};
