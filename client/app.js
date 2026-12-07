@@ -22,3 +22,12 @@ function setStatus(t) {
   const b = $('status'); b.textContent = t;
   b.className = 'badge ' + (t.startsWith('online') || t === 'p2p ready' ? 'online' : 'offline');
 }
+// ---------- Auth ----------
+function auth(type) {
+  const u = $('username').value.trim(), p = $('password').value;
+  if (!u || !p) return ($('authError').textContent = 'Enter username and password.');
+  S.user = u; S.pending = { type, from: u, payload: p };
+  if (S.ws && S.ws.readyState === 1) { wsSend(S.pending); S.pending = null; } else connect();
+}
+$('btnLogin').onclick = () => auth('LOGIN');
+$('btnRegister').onclick = () => auth('REGISTER');
