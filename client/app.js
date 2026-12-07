@@ -86,3 +86,30 @@ $('composer').onsubmit = async e => {
   (S.chats[S.active] ||= []).push({ id: m.id, mine: true, text, ts: m.ts });
   $('text').value = ''; render();
 };
+
+// ---------- UI ----------
+$('newChat').onsubmit = e => { e.preventDefault(); openChat($('peerName').value.trim()); $('peerName').value = ''; };
+function openChat(name) { if (!name) return; S.chats[name] ||= []; S.active = name; $('chatTitle').textContent = name; render(); }
+$('secret').onchange = async () => {
+  if (!S.active) return;
+  const s = $('secret').value;
+  S.keys[S.active] = s ? await deriveKey(s, S.user, S.active) : null;
+};
+$('mode').onchange = e => { S.mode = e.target.value; setStatus(S.mode === 'p2p' ? 'p2p ready' : (S.ws.readyState === 1 ? 'online' : 'offline')); };
+
+function render() {
+  $('contacts').innerHTML = '';
+  for (const n of Object.keys(S.chats)) {
+    const li = document.createElement('li'); li.textContent = n;
+    if (n === S.active) li.className = 'active';
+    li.onclick = () => openChat(n); $('contacts').append(li);
+  }
+  const ul = $('messages'); ul.innerHTML = '';
+  for (const m of (S.chats[S.active] || []).sort((a, b) => a.ts - b.ts)) {
+    const li = document.createElement('li'); if (m.mine) li.className = 'mine';
+    li.textContent = m.text;                              // textContent, never innerHTML (prevents XSS)
+    const t = document.createElement('small'); t.textContent = new Date(m.ts).toLocaleTimeString(); li.append(t);
+    ul.append(li);
+  }
+  ul.scrollTop = ul.scrollHeight;
+}
