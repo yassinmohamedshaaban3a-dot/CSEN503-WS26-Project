@@ -49,6 +49,13 @@
     <version>3.50.3.0</version>
 </dependency>
 
+        <!-- JUnit 5 + AssertJ for the unit tests in src/test (not packaged in the jar) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
 
 
     </dependencies>
