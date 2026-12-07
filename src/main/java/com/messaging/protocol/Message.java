@@ -50,4 +50,28 @@ public class Message {
 
     public List<Message> getHistory() { return history; }
     public void setHistory(List<Message> history) { this.history = history; }
+
+    /**
+     * A way of writing a Message as text and reading it back.
+     * JsonProtocol and CustomProtocol both implement it, so the rest of the server
+     * does not need to know which one a client uses.
+     */
+    public interface Protocol {
+
+        /** Short name used in the logs and statistics: "json" or "custom". */
+        String name();
+
+        /** Message -> the text that is sent over the WebSocket. */
+        String encode(Message message);
+
+        /** Text received from the WebSocket -> Message. */
+        Message decode(String text) throws BadFrameException;
+    }
+
+    /** Thrown when received text does not follow the protocol (for example it is not valid JSON). */
+    public static class BadFrameException extends Exception {
+        public BadFrameException(String reason) {
+            super(reason);
+        }
+    }
 }
