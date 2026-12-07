@@ -1,10 +1,13 @@
 package com.messaging.protocol;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Checks that a message survives being written as JSON and read back. */
 class JsonProtocolTest {
@@ -67,5 +70,20 @@ class JsonProtocolTest {
 
         assertThat(result.getType()).isEqualTo(MessageType.HISTORY);
         assertThat(result.getHistory()).isEmpty();
+    }
+
+    // ----- frames that must be refused -----
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "this is not json",                          // not JSON at all
+            "[1, 2, 3]",                                 // JSON, but not an object
+            "{\"id\":\"1\"}",                            // no type
+            "{\"type\":\"NOT_A_TYPE\"}",                 // unknown type
+            "{\"type\":\"MESSAGE\",\"ts\":\"yesterday\"}" // ts is not a number
+    })
+    void badFramesAreRejected(String frame) {
+        assertThatThrownBy(() -> protocol.decode(frame))
+                .isInstanceOf(Message.BadFrameException.class);
     }
 }
