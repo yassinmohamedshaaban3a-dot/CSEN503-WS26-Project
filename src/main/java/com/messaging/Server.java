@@ -6,10 +6,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.messaging.messaging.ClientManager;
+import com.messaging.messaging.ClientManager.Client;
 import com.messaging.protocol.CustomProtocol;
 import com.messaging.protocol.JsonProtocol;
 import com.messaging.protocol.Message;
@@ -40,6 +42,25 @@ public class Server extends TextWebSocketHandler {
         Message.Protocol protocol = chooseProtocol(session);
         clients.add(session, protocol);
         log.info("Client connected: {} using {}", session.getId(), protocol.name());
+    }
+
+    /** A frame arrived from a client: turn its text into a Message. */
+    @Override
+    protected void handleTextMessage(WebSocketSession session, TextMessage frame) {
+        Client client = clients.get(session.getId());
+        if (client == null) {
+            return;   // the connection was closed a moment ago
+        }
+
+        Message message;
+        try {
+            message = client.getProtocol().decode(frame.getPayload());
+        } catch (Message.BadFrameException e) {
+            // Only this frame is thrown away. The connection stays open for the next ones.
+            log.warn("Ignored a bad frame from {}: {}", session.getId(), e.getMessage());
+            return;
+        }
+        log.info("Received {}", message);
     }
 
     /** The connection ended: the user left, the Wi-Fi dropped, the tab was closed ... */
