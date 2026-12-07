@@ -1,4 +1,4 @@
-!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -20,12 +20,13 @@
     </div>
     <p id="authError" class="error"></p>
   </section>
-  
-<!-- CHAT SCREEN -->
+
+  <!-- CHAT SCREEN -->
   <section id="chat" class="screen hidden">
     <header>
       <span id="me"></span>
       <span id="status" class="badge offline">offline</span>
+      <button id="btnLogout" class="ghost">Log out</button>
       <select id="mode" title="Transport">
         <option value="server">Client-Server</option>
         <option value="p2p">P2P</option>
@@ -38,6 +39,7 @@
       </aside>
       <div class="pane">
         <div id="chatTitle">Select or open a chat</div>
+        <small id="keyState"></small>
         <input id="secret" placeholder="Shared chat key (enables encryption)" type="password">
         <ul id="messages"></ul>
         <form id="composer"><input id="text" placeholder="Message" autocomplete="off"><button>Send</button></form>
