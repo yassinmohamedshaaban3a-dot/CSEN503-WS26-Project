@@ -12,3 +12,10 @@ async function deriveKey(secret, userA, userB) {
     { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
     base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
+
+// Returns {iv, ct} as base64 strings; a fresh random 12-byte IV per message.
+async function encryptText(key, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(text));
+  return { iv: b64(iv), ct: b64(ct) };
+}
