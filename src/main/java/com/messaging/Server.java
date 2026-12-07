@@ -12,6 +12,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.messaging.messaging.ClientManager;
 import com.messaging.messaging.ClientManager.Client;
+import com.messaging.messaging.MessageRouter;
 import com.messaging.protocol.CustomProtocol;
 import com.messaging.protocol.JsonProtocol;
 import com.messaging.protocol.Message;
@@ -31,9 +32,11 @@ public class Server extends TextWebSocketHandler {
     private final Message.Protocol custom = new CustomProtocol();
 
     private final ClientManager clients;
+    private final MessageRouter router;
 
-    public Server(ClientManager clients) {
+    public Server(ClientManager clients, MessageRouter router) {
         this.clients = clients;
+        this.router = router;
     }
 
     /** A phone connected: the TCP connection and the WebSocket handshake are done. */
@@ -61,6 +64,13 @@ public class Server extends TextWebSocketHandler {
             return;
         }
         log.info("Received {}", message);
+
+        try {
+            router.route(client, message);
+        } catch (RuntimeException e) {
+            // A bug while handling one message must not close the connection of everybody else.
+            log.error("Could not handle {} from {}", message.getType(), session.getId(), e);
+        }
     }
 
     /** The connection ended: the user left, the Wi-Fi dropped, the tab was closed ... */
