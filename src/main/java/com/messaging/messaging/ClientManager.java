@@ -1,11 +1,16 @@
 package com.messaging.messaging;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 
 import com.messaging.protocol.Message;
 
@@ -17,6 +22,12 @@ import com.messaging.protocol.Message;
 @Component
 public class ClientManager {
 
+    private static final Logger log = LoggerFactory.getLogger(ClientManager.class);
+
+    // A send that takes longer than this, or a backlog bigger than this, means the phone is too slow.
+    private static final int SEND_TIME_LIMIT_MS = 10_000;
+    private static final int SEND_BUFFER_LIMIT_BYTES = 512 * 1024;
+
     /** One open connection to one phone (or browser tab). */
     public static class Client {
 
@@ -25,7 +36,8 @@ public class ClientManager {
         private volatile String user;                 // who is logged in on it, null until login
 
         public Client(WebSocketSession session, Message.Protocol protocol) {
-            this.session = session;
+            // Several threads may send to the same phone at once; the decorator makes that safe.
+            this.session = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, SEND_BUFFER_LIMIT_BYTES);
             this.protocol = protocol;
         }
 
@@ -75,5 +87,17 @@ public class ClientManager {
 
     public boolean isOnline(String user) {
         return clientsByUser.containsKey(user);
+    }
+
+    /** Writes the message in the client's own protocol and sends it. Returns false if sending failed. */
+    public boolean send(Client client, Message message) {
+        try {
+            String frame = client.getProtocol().encode(message);
+            client.session.sendMessage(new TextMessage(frame));
+            return true;
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not send {} to client {}: {}", message.getType(), client.getId(), e.getMessage());
+            return false;
+        }
     }
 }
