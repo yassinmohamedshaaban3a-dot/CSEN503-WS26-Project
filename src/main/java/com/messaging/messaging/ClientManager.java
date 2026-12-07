@@ -1,6 +1,7 @@
 package com.messaging.messaging;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.stereotype.Component;
@@ -37,6 +38,10 @@ public class ClientManager {
     // All open connections, found by the id Spring gives to each WebSocket session.
     private final Map<String, Client> clientsBySessionId = new ConcurrentHashMap<>();
 
+    // The logged-in connections of each user. A user can have more than one at once
+    // (for example the same account open on a phone and in a laptop tab).
+    private final Map<String, Set<Client>> clientsByUser = new ConcurrentHashMap<>();
+
     public Client add(WebSocketSession session, Message.Protocol protocol) {
         Client client = new Client(session, protocol);
         clientsBySessionId.put(session.getId(), client);
@@ -47,7 +52,28 @@ public class ClientManager {
         return clientsBySessionId.get(sessionId);
     }
 
+    /** Forgets a connection that was closed. Other connections, even of the same user, are not touched. */
     public Client remove(String sessionId) {
-        return clientsBySessionId.remove(sessionId);
+        Client client = clientsBySessionId.remove(sessionId);
+        if (client != null && client.isLoggedIn()) {
+            Set<Client> sameUser = clientsByUser.get(client.getUser());
+            if (sameUser != null) {
+                sameUser.remove(client);
+                if (sameUser.isEmpty()) {
+                    clientsByUser.remove(client.getUser());
+                }
+            }
+        }
+        return client;
+    }
+
+    /** The user proved who they are: from now on this connection belongs to them. */
+    public void login(Client client, String user) {
+        client.user = user;
+        clientsByUser.computeIfAbsent(user, name -> ConcurrentHashMap.newKeySet()).add(client);
+    }
+
+    public boolean isOnline(String user) {
+        return clientsByUser.containsKey(user);
     }
 }
