@@ -1,10 +1,13 @@
 package com.messaging.protocol;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Checks that a message survives being written as a CSP/1 frame and read back. */
 class CustomProtocolTest {
@@ -79,5 +82,22 @@ class CustomProtocolTest {
         Message result = protocol.decode(protocol.encode(Message.history(List.of())));
 
         assertThat(result.getHistory()).isEmpty();
+    }
+
+    // ----- frames that must be refused -----
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "hello",                                  // not a frame at all
+            "CSP1|MESSAGE|only|four",                 // too few fields
+            "CSP1|MESSAGE|a|b|c|1||p|extra",          // too many fields
+            "XXX1|MESSAGE|a|b|c|1||p",                // wrong protocol name
+            "CSP1|NOT_A_TYPE|a|b|c|1||p",             // unknown type
+            "CSP1|MESSAGE|a|b|c|yesterday||p",        // ts is not a number
+            "CSP1|MESSAGE|a|b|c|1||%zz"               // broken percent-code
+    })
+    void badFramesAreRejected(String frame) {
+        assertThatThrownBy(() -> protocol.decode(frame))
+                .isInstanceOf(Message.BadFrameException.class);
     }
 }
