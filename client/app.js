@@ -29,7 +29,7 @@ function connect() {
   S.ws.onopen = () => {
     S.retry = 0; S.wsOnline = true; updateStatus();
     if (S.pending) { wsSend(S.pending); S.pending = null; }
-    else if (S.user && S.token) { wsSend({ type: 'SYNC', from: S.user, ts: S.lastTs, payload: S.token }); flushOutbox(); }
+    else if (S.user) { wsSend({ type: 'SYNC', from: S.user, ts: S.lastTs, payload: S.token }); flushOutbox(); }
   };
   S.ws.onmessage = e => handle(decode(e.data));
   S.ws.onclose = () => { S.wsOnline = false; updateStatus(); if (S.user || S.pending) setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 8000)); };
