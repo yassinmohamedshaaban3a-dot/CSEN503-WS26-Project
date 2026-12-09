@@ -18,7 +18,7 @@ function decode(s) {
   const a = s.split('|'); if (a[0] !== 'CSP1') throw new Error('bad frame');
   const m = {}; F.forEach((k, i) => m[k] = decodeURIComponent(a[i + 1] || ''));
   m.ts = Number(m.ts) || 0; if (!m.iv) delete m.iv;
-  if (m.type === 'HISTORY') m.payload = JSON.parse(m.payload || '[]');
+    if (m.type === 'HISTORY') m.payload = m.payload ? m.payload.split('\n').map(decode) : [];
   return m;
 }
 
