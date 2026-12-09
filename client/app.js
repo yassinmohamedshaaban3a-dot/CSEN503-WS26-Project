@@ -1,4 +1,4 @@
-Fix client: outbox, token resume, server-clock sync, CSP1 codec, key and status fixes// app.js - UI, WebSocket client (JSON or CSP1), outbox, resume, E2E keys, P2P mode.
+// app.js - UI, WebSocket client (JSON or CSP1), outbox, resume, E2E keys, P2P mode.
 const $ = id => document.getElementById(id);
 const S = { user: null, token: null, ws: null, mode: 'server', proto: 'json', active: null, chats: {}, seen: new Set(),
   keys: {}, sentAt: {}, retry: 0, lastTs: 0, pending: null, outbox: new Map(), unread: {}, wsOnline: false, p2pStatus: 'p2p starting…' };
