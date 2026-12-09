@@ -1,4 +1,4 @@
-A// peer.js - PeerJS wrapper. Signaling server runs on the laptop: npx peerjs --port 9000 --path /peerjs
+// peer.js - PeerJS wrapper. Signaling server runs on the laptop: npx peerjs --port 9000 --path /peerjs
 const PEER_CFG = { host: location.hostname, port: 9000, path: '/peerjs', secure: location.protocol === 'https:' };
 const P2P = { peer: null, conns: {}, onData: null, onStatus: () => {}, waiting: {} };
 
