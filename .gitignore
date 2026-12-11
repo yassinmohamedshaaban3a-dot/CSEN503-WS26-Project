@@ -1,4 +1,19 @@
 /target/
+*.class
 *.db
 *.db-wal
 *.db-shm
+
+# Eclipse
+.project
+.classpath
+.settings/
+
+# IntelliJ & VS Code
+.idea/
+*.iml
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
