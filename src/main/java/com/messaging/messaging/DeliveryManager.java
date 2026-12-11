@@ -1,6 +1,8 @@
 package com.messaging.messaging;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Component;
@@ -31,5 +33,16 @@ public class DeliveryManager {
         message.setTs(System.currentTimeMillis());
         messagesById.put(message.getId(), message);
         return true;
+    }
+
+    /** Every stored message the user sent or received, oldest first. Used to catch up after a reconnect. */
+    public synchronized List<Message> historyFor(String user) {
+        List<Message> history = new ArrayList<>();
+        for (Message message : messagesById.values()) {
+            if (user.equals(message.getFrom()) || user.equals(message.getTo())) {
+                history.add(message);
+            }
+        }
+        return history;
     }
 }
