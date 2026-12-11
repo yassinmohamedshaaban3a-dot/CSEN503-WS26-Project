@@ -18,4 +18,18 @@ public class DeliveryManager {
 
     // Messages in the order they arrived, found by their id.
     private final Map<String, Message> messagesById = new LinkedHashMap<>();
+
+    /**
+     * Stores a new message and gives it the server's time.
+     * Returns false, and changes nothing, if a message with the same id was already stored.
+     * That happens when a phone resends because it never saw the SERVER_ACK.
+     */
+    public synchronized boolean store(Message message) {
+        if (messagesById.containsKey(message.getId())) {
+            return false;
+        }
+        message.setTs(System.currentTimeMillis());
+        messagesById.put(message.getId(), message);
+        return true;
+    }
 }
