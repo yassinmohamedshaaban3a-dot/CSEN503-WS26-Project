@@ -4,7 +4,7 @@ SQLite persistence and user authentication for the CSEN 503 Real-Time Messaging 
 
 ## Configuration
 - **Database file:** `database/messaging.db` (auto-created at startup, configurable via `app.db.path` in `src/main/resources/application.properties`).
-- **Schema file:** `database/schema.sql` (executed automatically by `DatabaseConfig` on startup).
+- **Schema file:** `src/main/resources/schema.sql` (executed automatically by `DatabaseConfig` on startup).
 - **Concurrency:** Configured with `PRAGMA journal_mode = WAL`, `PRAGMA foreign_keys = ON`, and `PRAGMA busy_timeout = 5000` to support concurrent WebSocket threads.
 
 ## Tables
@@ -14,4 +14,4 @@ SQLite persistence and user authentication for the CSEN 503 Real-Time Messaging 
 ## Service API (for Server Integration)
 - `AuthenticationService.register(username, password)` / `login(username, password)`
 - `MessagePersistenceService.saveMessage(clientMsgId, fromUsername, toUsername, payload, iv, protocolType, createdAt)`
-- `MessagePersistenceService.getHistoryForUser(userId)`
+- `MessagePersistenceService.getHistoryForUser(username)`

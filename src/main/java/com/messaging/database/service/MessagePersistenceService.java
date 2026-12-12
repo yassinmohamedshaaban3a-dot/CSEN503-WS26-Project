@@ -23,13 +23,14 @@ public class MessagePersistenceService {
 
         long senderId = users.getUserIdByUsername(fromUsername);
         long recipientId = users.getUserIdByUsername(toUsername);
-        if (senderId == -1 || recipientId == -1) {
-            return false; // Unregistered sender/recipient: no exception
+        if (senderId == -1 || recipientId == -1 || payload == null) {
+            throw new IllegalArgumentException(
+                "Unknown sender, unknown recipient or empty message");
         }
         return messages.saveMessage(clientMsgId, senderId, recipientId, payload, iv, protocolType, createdAt);
     }
 
-    public List<StoredMessage> getHistoryForUser(long userId) {
-        return messages.getHistoryForUser(userId);
+    public List<StoredMessage> getHistoryForUser(String username) {
+        return messages.getHistoryForUser(users.getUserIdByUsername(username));
     }
 }
