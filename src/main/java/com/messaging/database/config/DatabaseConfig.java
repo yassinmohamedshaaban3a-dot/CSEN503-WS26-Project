@@ -64,11 +64,17 @@ public class DatabaseConfig {
     }
 
     private String loadSchemaSql() {
-        try (InputStream in = getClass().getClassLoader().getResourceAsStream("schema.sql")) {
-            if (in == null) {
-                throw new IllegalStateException("schema.sql not found in src/main/resources");
+        Path localSchema = Path.of("database", "schema.sql");
+        try {
+            if (Files.exists(localSchema)) {
+                return Files.readString(localSchema, StandardCharsets.UTF_8);
             }
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            try (InputStream in = getClass().getClassLoader().getResourceAsStream("schema.sql")) {
+                if (in != null) {
+                    return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+            throw new IllegalStateException("schema.sql not found at database/schema.sql");
         } catch (IOException e) {
             throw new RuntimeException("Failed to read schema.sql", e);
         }
