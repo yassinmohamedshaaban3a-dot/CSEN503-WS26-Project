@@ -105,8 +105,9 @@ public class ClientManager {
     public boolean send(Client client, Message message) {
         try {
             String frame = client.getProtocol().encode(message);
-            client.session.sendMessage(new TextMessage(frame));
-            statistics.frameSent(frame.length());
+            TextMessage text = new TextMessage(frame);
+            client.session.sendMessage(text);
+            statistics.frameSent(text.getPayloadLength());   // bytes, the same unit as bytesIn
             return true;
         } catch (IOException | RuntimeException e) {
             log.warn("Could not send {} to client {}: {}", message.getType(), client.getId(), e.getMessage());
