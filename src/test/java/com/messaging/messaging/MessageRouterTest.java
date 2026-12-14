@@ -69,7 +69,7 @@ class MessageRouterTest {
         clients = new ClientManager(statistics);
         DeliveryManager delivery = new DeliveryManager(
                 new MessagePersistenceService(new MessageRepository(db), users));
-        router = new MessageRouter(clients, delivery, statistics, new AuthenticationService(users), users);
+        router = new MessageRouter(clients, delivery, statistics, new AuthenticationService(users));
     }
 
     private Message of(MessageType type, String from, String to, String id, String payload) {
@@ -170,6 +170,29 @@ class MessageRouterTest {
         assertEquals(MessageType.HISTORY, history.getType());
         assertEquals(1, history.getHistory().size());
         assertEquals("are you there?", history.getHistory().get(0).getPayload());
+    }
+
+    @Test
+    void syncWithTheTokenFromLoginRestoresTheSession() throws Exception {
+        FakePhone alice = loggedIn("alice", "s1");
+        String token = alice.received.get(0).getPayload();
+        FakePhone reconnected = new FakePhone(clients, "s2");
+
+        router.route(reconnected.client, of(MessageType.SYNC, "alice", null, null, token));
+
+        assertEquals(MessageType.HISTORY, reconnected.last().getType());
+        assertTrue(reconnected.client.isLoggedIn());
+    }
+
+    @Test
+    void syncWithoutTheTokenIsRefused() throws Exception {
+        loggedIn("alice", "s1");
+        FakePhone stranger = new FakePhone(clients, "s2");
+
+        router.route(stranger.client, of(MessageType.SYNC, "alice", null, null, null));
+
+        assertEquals(MessageType.AUTH_FAIL, stranger.last().getType());
+        assertFalse(stranger.client.isLoggedIn());
     }
 
     @Test

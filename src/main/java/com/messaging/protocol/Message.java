@@ -33,6 +33,13 @@ public class Message {
         return new Message(MessageType.AUTH_OK);
     }
 
+    /** The token is the secret the client sends back in SYNC after a reconnect. */
+    public static Message authOk(String token) {
+        Message message = authOk();
+        message.setPayload(token);
+        return message;
+    }
+
     public static Message authFail(String reason) {
         Message message = new Message(MessageType.AUTH_FAIL);
         message.setPayload(reason);

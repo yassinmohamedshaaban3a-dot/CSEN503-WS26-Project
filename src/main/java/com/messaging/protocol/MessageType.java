@@ -13,7 +13,7 @@ public enum MessageType {
     /** Log in. from = username, payload = password. */
     LOGIN,
 
-    /** After a reconnect: "send me what I missed". from = username. */
+    /** After a reconnect: "send me what I missed". from = username, payload = token from AUTH_OK. */
     SYNC,
 
     /** A chat message. id, from, to and payload are set; iv is set when the payload is encrypted. */
@@ -24,7 +24,7 @@ public enum MessageType {
 
     // ----- sent by the server only -----
 
-    /** Login or registration worked. */
+    /** Login or registration worked. payload = session token. */
     AUTH_OK,
 
     /** Login, registration or sync was refused. payload = the reason. */
