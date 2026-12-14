@@ -27,7 +27,7 @@ import java.util.List;
  * Good: short frames, fixed positions, nothing to look up by name.
  * Not so good: harder to read by eye, and the field order must never change.
  *
- * The browser has the same rules in cspEncode() and cspDecode() in client/app.js.
+ * The browser has the same rules in encode() and decode() in client/app.js.
  */
 public class CustomProtocol implements Message.Protocol {
 
