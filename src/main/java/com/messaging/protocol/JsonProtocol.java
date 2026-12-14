@@ -3,6 +3,7 @@ package com.messaging.protocol;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
@@ -41,7 +42,15 @@ public class JsonProtocol implements Message.Protocol {
             json.put("ts", message.getTs());
         }
         putIfSet(json, "iv", message.getIv());
-        putIfSet(json, "payload", message.getPayload());
+        if (message.getType() == MessageType.HISTORY) {
+            // the browser expects the old messages as a JSON array in "payload"
+            ArrayNode list = json.putArray("payload");
+            for (Message oldMessage : message.getHistory()) {
+                list.add(toJson(oldMessage));
+            }
+        } else {
+            putIfSet(json, "payload", message.getPayload());
+        }
         return json;
     }
 
@@ -76,7 +85,16 @@ public class JsonProtocol implements Message.Protocol {
         message.setTo(readText(json, "to"));
         message.setTs(readTimestamp(json));
         message.setIv(readText(json, "iv"));
-        message.setPayload(readText(json, "payload"));
+        if (message.getType() == MessageType.HISTORY) {
+            JsonNode list = json.get("payload");
+            if (list != null && list.isArray()) {
+                for (JsonNode item : list) {
+                    message.getHistory().add(fromJson(item));
+                }
+            }
+        } else {
+            message.setPayload(readText(json, "payload"));
+        }
         return message;
     }
 
