@@ -92,7 +92,9 @@ public class Server extends TextWebSocketHandler {
 
     private Message.Protocol chooseProtocol(WebSocketSession session) {
         URI address = session.getUri();
-        boolean wantsCustom = address != null && address.getPath().endsWith("/custom");
-        return wantsCustom ? custom : json;
+        if (address != null && address.getPath().endsWith("/custom")) {
+            return custom;
+        }
+        return json;
     }
 }
