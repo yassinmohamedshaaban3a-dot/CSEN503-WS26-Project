@@ -44,7 +44,10 @@ public class CustomProtocol implements Message.Protocol {
 
     @Override
     public String encode(Message message) {
-        String ts = message.getTs() == null ? "" : message.getTs().toString();
+        String ts = "";
+        if (message.getTs() != null) {
+            ts = message.getTs().toString();
+        }
         String payload = message.getPayload();
         if (message.getType() == MessageType.HISTORY) {
             payload = encodeHistory(message);
