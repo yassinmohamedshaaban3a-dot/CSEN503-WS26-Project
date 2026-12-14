@@ -16,6 +16,11 @@ public class ServerStatistics {
 
     private final AtomicLong totalConnections = new AtomicLong();
     private final AtomicLong activeConnections = new AtomicLong();
+    private final AtomicLong framesIn = new AtomicLong();
+    private final AtomicLong framesOut = new AtomicLong();
+    private final AtomicLong bytesIn = new AtomicLong();
+    private final AtomicLong bytesOut = new AtomicLong();
+    private final AtomicLong badFrames = new AtomicLong();
 
     public void connectionOpened() {
         totalConnections.incrementAndGet();
@@ -26,11 +31,30 @@ public class ServerStatistics {
         activeConnections.decrementAndGet();
     }
 
+    public void frameReceived(int bytes) {
+        framesIn.incrementAndGet();
+        bytesIn.addAndGet(bytes);
+    }
+
+    public void frameSent(int bytes) {
+        framesOut.incrementAndGet();
+        bytesOut.addAndGet(bytes);
+    }
+
+    public void badFrame() {
+        badFrames.incrementAndGet();
+    }
+
     @GetMapping("/stats")
     public Map<String, Object> stats() {
         Map<String, Object> numbers = new LinkedHashMap<>();
         numbers.put("activeConnections", activeConnections.get());
         numbers.put("totalConnections", totalConnections.get());
+        numbers.put("framesIn", framesIn.get());
+        numbers.put("framesOut", framesOut.get());
+        numbers.put("bytesIn", bytesIn.get());
+        numbers.put("bytesOut", bytesOut.get());
+        numbers.put("badFrames", badFrames.get());
         return numbers;
     }
 }
