@@ -21,6 +21,8 @@ public class ServerStatistics {
     private final AtomicLong bytesIn = new AtomicLong();
     private final AtomicLong bytesOut = new AtomicLong();
     private final AtomicLong badFrames = new AtomicLong();
+    private final AtomicLong messagesStored = new AtomicLong();
+    private final AtomicLong duplicatesIgnored = new AtomicLong();
 
     public void connectionOpened() {
         totalConnections.incrementAndGet();
@@ -45,6 +47,14 @@ public class ServerStatistics {
         badFrames.incrementAndGet();
     }
 
+    public void messageStored() {
+        messagesStored.incrementAndGet();
+    }
+
+    public void duplicateIgnored() {
+        duplicatesIgnored.incrementAndGet();
+    }
+
     @GetMapping("/stats")
     public Map<String, Object> stats() {
         Map<String, Object> numbers = new LinkedHashMap<>();
@@ -55,6 +65,8 @@ public class ServerStatistics {
         numbers.put("bytesIn", bytesIn.get());
         numbers.put("bytesOut", bytesOut.get());
         numbers.put("badFrames", badFrames.get());
+        numbers.put("messagesStored", messagesStored.get());
+        numbers.put("duplicatesIgnored", duplicatesIgnored.get());
         return numbers;
     }
 }
