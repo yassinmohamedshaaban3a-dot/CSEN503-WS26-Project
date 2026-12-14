@@ -1,5 +1,7 @@
 package com.messaging.protocol;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -13,16 +15,18 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * Good: easy to read and debug, the field order does not matter.
  * Not so good: every frame repeats the field names, so frames are a bit longer.
  */
-public class JsonProtocol {
+public class JsonProtocol implements Message.Protocol {
 
     private final ObjectMapper mapper = new ObjectMapper();
 
+    @Override
     public String name() {
         return "json";
     }
 
     // ---------- Message -> JSON text ----------
 
+    @Override
     public String encode(Message message) {
         return toJson(message).toString();
     }
@@ -45,5 +49,67 @@ public class JsonProtocol {
         if (value != null) {
             json.put(field, value);
         }
+    }
+
+    // ---------- JSON text -> Message ----------
+
+    @Override
+    public Message decode(String text) throws Message.BadFrameException {
+        return fromJson(parse(text));
+    }
+
+    private JsonNode parse(String text) throws Message.BadFrameException {
+        try {
+            return mapper.readTree(text);
+        } catch (JsonProcessingException e) {
+            throw new Message.BadFrameException("not valid JSON");
+        }
+    }
+
+    private Message fromJson(JsonNode json) throws Message.BadFrameException {
+        if (!json.isObject()) {
+            throw new Message.BadFrameException("a JSON object was expected");
+        }
+        Message message = new Message(readType(json));
+        message.setId(readText(json, "id"));
+        message.setFrom(readText(json, "from"));
+        message.setTo(readText(json, "to"));
+        message.setTs(readTimestamp(json));
+        message.setIv(readText(json, "iv"));
+        message.setPayload(readText(json, "payload"));
+        return message;
+    }
+
+    /** The "ts" field as a number, or null when the field is missing. */
+    private Long readTimestamp(JsonNode json) throws Message.BadFrameException {
+        JsonNode value = json.get("ts");
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isNumber()) {
+            throw new Message.BadFrameException("ts must be a number");
+        }
+        return value.asLong();
+    }
+
+    private MessageType readType(JsonNode json) throws Message.BadFrameException {
+        String name = readText(json, "type");
+        if (name == null) {
+            throw new Message.BadFrameException("missing type");
+        }
+        try {
+            return MessageType.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            throw new Message.BadFrameException("unknown type " + name);
+        }
+    }
+
+    /** The text of a field, or null when the field is missing. */
+    private String readText(JsonNode json, String field) {
+        JsonNode value = json.get(field);
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        return value.asText();
     }
 }
