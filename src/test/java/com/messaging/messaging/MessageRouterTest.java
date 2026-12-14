@@ -196,6 +196,17 @@ class MessageRouterTest {
     }
 
     @Test
+    void aMessageToAnUnknownUserIsReportedAsFailed() throws Exception {
+        FakePhone alice = loggedIn("alice", "s1");
+
+        router.route(alice.client, of(MessageType.MESSAGE, "alice", "nobody", "m1", "hi"));
+
+        assertEquals(MessageType.SEND_FAIL, alice.last().getType());
+        assertEquals("m1", alice.last().getId());
+        assertFalse(alice.got(MessageType.SERVER_ACK));
+    }
+
+    @Test
     void anAckReachesTheOriginalSender() throws Exception {
         FakePhone alice = loggedIn("alice", "s1");
         FakePhone bob = loggedIn("bob", "s2");

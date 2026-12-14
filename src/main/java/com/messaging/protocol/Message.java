@@ -52,6 +52,13 @@ public class Message {
         return message;
     }
 
+    public static Message sendFail(String id, String reason) {
+        Message message = new Message(MessageType.SEND_FAIL);
+        message.setId(id);
+        message.setPayload(reason);
+        return message;
+    }
+
     public static Message history(List<Message> oldMessages) {
         Message message = new Message(MessageType.HISTORY);
         message.setHistory(oldMessages);

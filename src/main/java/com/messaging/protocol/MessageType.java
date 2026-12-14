@@ -34,5 +34,8 @@ public enum MessageType {
     HISTORY,
 
     /** "Message id is stored on the server". Sent back to the sender of that message. */
-    SERVER_ACK
+    SERVER_ACK,
+
+    /** "Message id was not saved and will not be delivered". payload = the reason. */
+    SEND_FAIL
 }
