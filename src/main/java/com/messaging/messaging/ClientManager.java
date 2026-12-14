@@ -19,6 +19,8 @@ import com.messaging.statistics.ServerStatistics;
  * Keeps track of every open connection (called a "client" here).
  * The server handles many phones at the same time on different threads,
  * so the maps are ConcurrentHashMaps, which are safe to use from several threads.
+ * login() and remove() are synchronized: only one thread at a time can run either of them,
+ * so a user cannot be deleted while another thread is logging that user in.
  */
 @Component
 public class ClientManager {
@@ -72,29 +74,25 @@ public class ClientManager {
     }
 
     /** Forgets a connection that was closed. Other connections, even of the same user, are not touched. */
-    public Client remove(String sessionId) {
+    public synchronized Client remove(String sessionId) {
         Client client = clientsBySessionId.remove(sessionId);
         if (client != null && client.isLoggedIn()) {
-            // One step, so a login on another thread cannot slip in between "is it empty?" and "delete".
-            clientsByUser.computeIfPresent(client.getUser(), (name, connections) -> {
-                connections.remove(client);
-                return connections.isEmpty() ? null : connections;   // null deletes the entry
-            });
+            Set<Client> connections = clientsByUser.get(client.getUser());
+            connections.remove(client);
+            if (connections.isEmpty()) {
+                clientsByUser.remove(client.getUser());   // no connection left: the user is offline
+            }
         }
         return client;
     }
 
     /** The user proved who they are: from now on this connection belongs to them. */
-    public void login(Client client, String user) {
+    public synchronized void login(Client client, String user) {
         client.user = user;
-        // Creating the user's set and adding to it is one step too, to match remove().
-        clientsByUser.compute(user, (name, connections) -> {
-            if (connections == null) {
-                connections = ConcurrentHashMap.newKeySet();
-            }
-            connections.add(client);
-            return connections;
-        });
+        if (!clientsByUser.containsKey(user)) {
+            clientsByUser.put(user, ConcurrentHashMap.newKeySet());
+        }
+        clientsByUser.get(user).add(client);
     }
 
     public boolean isOnline(String user) {
