@@ -8,14 +8,21 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
+import com.messaging.database.config.DatabaseConfig;
+import com.messaging.database.repository.MessageRepository;
+import com.messaging.database.repository.UserRepository;
+import com.messaging.database.service.AuthenticationService;
+import com.messaging.database.service.MessagePersistenceService;
 import com.messaging.messaging.ClientManager.Client;
 import com.messaging.protocol.JsonProtocol;
 import com.messaging.protocol.Message;
@@ -50,11 +57,19 @@ class MessageRouterTest {
     private ClientManager clients;
     private MessageRouter router;
 
+    @TempDir
+    Path folder;
+
     @BeforeEach
     void startAnEmptyServer() {
+        DatabaseConfig db = new DatabaseConfig(folder.resolve("test.db").toString());
+        UserRepository users = new UserRepository(db);
+
         statistics = new ServerStatistics();
         clients = new ClientManager(statistics);
-        router = new MessageRouter(clients, new DeliveryManager(), statistics);
+        DeliveryManager delivery = new DeliveryManager(
+                new MessagePersistenceService(new MessageRepository(db), users));
+        router = new MessageRouter(clients, delivery, statistics, new AuthenticationService(users), users);
     }
 
     private Message of(MessageType type, String from, String to, String id, String payload) {
@@ -144,9 +159,12 @@ class MessageRouterTest {
     @Test
     void messagesSentWhileOfflineArriveInTheHistoryAtLogin() throws Exception {
         FakePhone alice = loggedIn("alice", "s1");
+        loggedIn("bob", "s0");          // bob has an account ...
+        clients.remove("s0");           // ... but goes offline
         router.route(alice.client, of(MessageType.MESSAGE, "alice", "bob", "m1", "are you there?"));
 
-        FakePhone bob = loggedIn("bob", "s2");
+        FakePhone bob = new FakePhone(clients, "s2");
+        router.route(bob.client, of(MessageType.LOGIN, "bob", null, null, "secret"));
 
         Message history = bob.received.get(1);
         assertEquals(MessageType.HISTORY, history.getType());
