@@ -75,13 +75,11 @@ public class ClientManager {
     public Client remove(String sessionId) {
         Client client = clientsBySessionId.remove(sessionId);
         if (client != null && client.isLoggedIn()) {
-            Set<Client> sameUser = clientsByUser.get(client.getUser());
-            if (sameUser != null) {
-                sameUser.remove(client);
-                if (sameUser.isEmpty()) {
-                    clientsByUser.remove(client.getUser());
-                }
-            }
+            // One step, so a login on another thread cannot slip in between "is it empty?" and "delete".
+            clientsByUser.computeIfPresent(client.getUser(), (name, connections) -> {
+                connections.remove(client);
+                return connections.isEmpty() ? null : connections;   // null deletes the entry
+            });
         }
         return client;
     }
@@ -89,7 +87,14 @@ public class ClientManager {
     /** The user proved who they are: from now on this connection belongs to them. */
     public void login(Client client, String user) {
         client.user = user;
-        clientsByUser.computeIfAbsent(user, name -> ConcurrentHashMap.newKeySet()).add(client);
+        // Creating the user's set and adding to it is one step too, to match remove().
+        clientsByUser.compute(user, (name, connections) -> {
+            if (connections == null) {
+                connections = ConcurrentHashMap.newKeySet();
+            }
+            connections.add(client);
+            return connections;
+        });
     }
 
     public boolean isOnline(String user) {
