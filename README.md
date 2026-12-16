@@ -56,10 +56,15 @@ Message types:
 - **Bad or large frames:** a bad frame is ignored; frames up to 128 KB are accepted.
 - **Slow phones:** if a send is stuck for 10 s, or more than 512 KB is waiting, the server stops sending to that phone.
 
+## Server statistics
+
+`/stats` shows live connections, frames and bytes in and out, stored and duplicate messages, and bad frames.
+
 ## Additional feature 1: registration and database
 
 - SQLite file `database/messaging.db` with two tables, `users` and `messages`.
-- Passwords are stored as salted PBKDF2-HMAC-SHA256 hashes, never as plain text.
+- A username is 1 to 32 letters, digits, `_`, `.` or `-`.
+- Passwords are at least 4 characters and are stored as salted PBKDF2-HMAC-SHA256 hashes, never as plain text.
 - Full history is available from any device after logging in.
 - `SYNC` needs the random token given at login, so nobody can ask for another user's messages.
 - More detail: [database/README.md](database/README.md).
@@ -116,10 +121,15 @@ Method: same test in client-server mode, with the phones near the access point a
 - Traffic is plain `http`/`ws`, so it is not encrypted on the network.
 - Login tokens are kept in memory: after a server restart users must log in again, and messages still waiting to be sent are lost.
 
-## Code layout
+## Code layout (`src/main/java/com/messaging/`)
 
-| Path | Contents |
+| File or folder | Job |
 |---|---|
-| `src/main/java/com/messaging/` | `Server.java` and the `config`, `protocol`, `messaging`, `statistics`, `database` packages |
-| `client/` | web page |
-| `src/test/` | tests |
+| `Server.java`, `config/` | connection events, WebSocket addresses |
+| `protocol/` | the message object, JSON and CSP/1 |
+| `messaging/ClientManager.java` | open connections and their users |
+| `messaging/MessageRouter.java` | what to do with each message |
+| `messaging/DeliveryManager.java` | save messages, load history |
+| `statistics/`, `database/` | `/stats` counters; accounts and messages |
+
+The web page is in `client/` and the tests in `src/test/`.
