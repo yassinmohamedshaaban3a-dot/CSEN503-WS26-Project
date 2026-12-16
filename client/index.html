@@ -11,7 +11,7 @@
   <!-- AUTH SCREEN -->
   <section id="auth" class="screen">
     <h1>Relay</h1>
-    <input id="username" placeholder="Username" autocomplete="username">
+    <input id="username" autocapitalize="none" placeholder="Username" autocomplete="username">
     <input id="password" type="password" placeholder="Password" autocomplete="current-password">
     <select id="proto" title="Application protocol"><option value="json">Protocol: JSON</option><option value="csp1">Protocol: CSP1 (custom)</option></select>
     <div class="row">
@@ -34,7 +34,7 @@
     </header>
     <main>
       <aside>
-        <form id="newChat"><input id="peerName" placeholder="Chat with…"><button>Open</button></form>
+        <form id="newChat"><input id="peerName" autocapitalize="none" placeholder="Chat with…"><button>Open</button></form>
         <ul id="contacts"></ul>
       </aside>
       <div class="pane">
