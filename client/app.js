@@ -18,13 +18,15 @@ function decode(s) {
   const a = s.split('|'); if (a[0] !== 'CSP1') throw new Error('bad frame');
   const m = {}; F.forEach((k, i) => m[k] = decodeURIComponent(a[i + 1] || ''));
   m.ts = Number(m.ts) || 0; if (!m.iv) delete m.iv;
-    if (m.type === 'HISTORY') m.payload = m.payload ? m.payload.split('\n').map(decode) : [];
+  if (m.type === 'HISTORY') m.payload = m.payload ? m.payload.split('\n').map(decode) : [];
   return m;
 }
 
 // ---------- WebSocket ----------
 function wsUrl() { return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${S.proto === 'csp1' ? '/ws/custom' : '/ws'}`; }
 function connect() {
+clearTimeout(S.timer); // only one reconnect loop
+if (S.ws) { S.ws.onclose = null; S.ws.close(); }
   S.ws = new WebSocket(wsUrl());
   S.ws.onopen = () => {
     S.retry = 0; S.wsOnline = true; updateStatus();
@@ -32,11 +34,11 @@ function connect() {
     else if (S.user) { wsSend({ type: 'SYNC', from: S.user, ts: S.lastTs, payload: S.token }); flushOutbox(); }
   };
   S.ws.onmessage = e => handle(decode(e.data));
-  S.ws.onclose = () => { S.wsOnline = false; updateStatus(); if (S.user || S.pending) setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 8000)); };
+  S.ws.onclose = () => { S.wsOnline = false; updateStatus(); if (S.user || S.pending) S.timer = setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 8000)); };
 }
 const wsOpen = () => S.ws && S.ws.readyState === 1;
 const wsSend = o => wsOpen() && S.ws.send(encode(o));
-const flushOutbox = () => S.outbox.forEach(m => wsSend(m));      // resend unconfirmed; server de-duplicates by id
+const flushOutbox = () => S.outbox.forEach(m => { if (m.from === S.user) wsSend(m); }); // resend unconfirmed; server de-duplicates by id
 
 function updateStatus() {
   const t = S.mode === 'p2p' ? S.p2pStatus : (S.wsOnline ? 'online' : 'offline');
@@ -54,7 +56,9 @@ function auth(type) {
 $('btnLogin').onclick = () => auth('LOGIN');
 $('btnRegister').onclick = () => auth('REGISTER');
 function logout() {
-  S.user = S.token = S.active = null; S.pending = null; S.chats = {}; S.seen = new Set(); S.keys = {}; S.outbox.clear(); S.unread = {}; S.lastTs = 0;
+clearTimeout(S.timer); S.loaded = false;
+$('chatTitle').textContent = 'Select or open a chat'; $('latency').textContent = '';
+S.user = S.token = S.active = null;
   if (S.ws) { S.ws.onclose = null; S.ws.close(); } S.wsOnline = false; p2pStop(); showScreen('auth');
 }
 $('btnLogout').onclick = logout;
@@ -66,15 +70,23 @@ async function handle(m) {
     showScreen('chat'); $('me').textContent = S.user; flushOutbox();
     p2pStart(S.user, onP2P, t => { S.p2pStatus = t; updateStatus(); });
   } else if (m.type === 'AUTH_FAIL') {
-    const was = S.user; logout(); $('authError').textContent = (m.payload || 'Login failed') + (was ? '' : '');
+    const waiting = new Map(S.outbox); logout(); S.outbox = waiting; // keep unsent messages
+    $('authError').textContent = m.payload || 'Login failed';
   } else if (m.type === 'HISTORY') {
-    for (const x of m.payload) await store(x, true); render();
+    for (const x of m.payload) await store(x, true);
+    for (const x of S.outbox.values()) if (x.from === S.user && !S.seen.has(x.id)) { await store(x, false); S.chats[x.to].at(-1).pending = true; }
+    if (!S.loaded) S.unread = {}; // old messages are not "unread" at login
+    S.loaded = true; render();
   } else if (m.type === 'MESSAGE') {
     await store(m, true); render(); wsSend({ type: 'ACK', id: m.id, from: S.user, to: m.from });
   } else if (m.type === 'SERVER_ACK') {
     S.outbox.delete(m.id);
     for (const c of Object.values(S.chats)) c.forEach(x => { if (x.id === m.id) x.pending = false; }); render();
+    } else if (m.type === 'SEND_FAIL') {
+    S.outbox.delete(m.id);
+    for (const c of Object.values(S.chats)) c.forEach(x => { if (x.id === m.id) { x.pending = false; x.text += ' (not sent: ' + m.payload + ')'; } }); render();
   } else if (m.type === 'ACK') {
+    for (const c of Object.values(S.chats)) c.forEach(x => { if (x.id === m.id) x.pending = false; }); render();
     const t = S.sentAt[m.id];
     if (t) { $('latency').textContent = `Round-trip (${S.mode}): ${(performance.now() - t).toFixed(1)} ms`; delete S.sentAt[m.id]; }
   }
@@ -104,17 +116,19 @@ async function store(m, fromServer) {
 // ---------- Sending ----------
 $('composer').onsubmit = async e => {
   e.preventDefault();
-  const text = $('text').value.trim(); if (!text || !S.active) return;
-  const m = { type: 'MESSAGE', id: newId(), from: S.user, to: S.active, ts: Date.now(), payload: text };
-  const key = S.keys[S.active];
+  const text = $('text').value.trim(), to = S.active; if (!text || !to) return;
+  $('text').value = ''; // clear first, so a second tap cannot send it twice
+  const m = { type: 'MESSAGE', id: newId(), from: S.user, to, ts: Date.now(), payload: text };
+  const item = { id: m.id, mine: true, text, ts: m.ts, pending: true };
+  S.seen.add(m.id); (S.chats[to] ||= []).push(item);
+  render();
+  const key = S.keys[to];
   if (key) { const c = await encryptText(key, text); m.payload = c.ct; m.iv = c.iv; }
   S.sentAt[m.id] = performance.now();
-  const item = { id: m.id, mine: true, text, ts: m.ts, pending: S.mode === 'server' };
   if (S.mode === 'p2p') {
-    try { await p2pSend(S.active, m); } catch (err) { $('latency').textContent = 'Send failed: ' + err.message; return; }
-  } else { S.outbox.set(m.id, m); wsSend(m); }                    // kept until SERVER_ACK
-  S.seen.add(m.id); (S.chats[S.active] ||= []).push(item);
-  $('text').value = ''; render();
+  try { await p2pSend(to, m); }
+  catch (err) { item.pending = false; item.text += ' (not sent: ' + err.message + ')'; render(); }
+  } else { S.outbox.set(m.id, m); wsSend(m); } // kept until SERVER_ACK
 };
 
 // ---------- UI ----------
@@ -146,7 +160,7 @@ function render() {
     li.onclick = () => openChat(n); ct.append(li);
   }
   const ul = $('messages'); ul.innerHTML = '';
-  for (const m of [...(S.chats[S.active] || [])].sort((a, b) => a.ts - b.ts)) {
+  for (const m of S.chats[S.active] || []) { // arrival order: phone clocks may differ
     const li = document.createElement('li'); if (m.mine) li.className = 'mine';
     li.textContent = m.text;                                       // textContent: no HTML injection
     const t = document.createElement('small'); t.textContent = new Date(m.ts).toLocaleTimeString() + (m.pending ? ' ⏳' : ''); li.append(t);
@@ -154,4 +168,3 @@ function render() {
   }
   ul.scrollTop = ul.scrollHeight;
 }
-
