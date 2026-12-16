@@ -58,7 +58,7 @@ $('btnRegister').onclick = () => auth('REGISTER');
 function logout() {
 clearTimeout(S.timer); S.loaded = false;
 $('chatTitle').textContent = 'Select or open a chat'; $('latency').textContent = '';
-S.user = S.token = S.active = null;
+ S.user = S.token = S.active = null; S.pending = null; S.chats = {}; S.seen = new Set(); S.keys = {}; S.outbox.clear(); S.unread = {}; S.lastTs = 0;
   if (S.ws) { S.ws.onclose = null; S.ws.close(); } S.wsOnline = false; p2pStop(); showScreen('auth');
 }
 $('btnLogout').onclick = logout;
