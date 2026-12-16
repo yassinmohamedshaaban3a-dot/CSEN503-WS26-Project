@@ -119,7 +119,8 @@ Method: same test in client-server mode, with the phones near the access point a
 ## Known limitations
 
 - Traffic is plain `http`/`ws`, so it is not encrypted on the network.
-- Login tokens are kept in memory: after a server restart users must log in again, and messages still waiting to be sent are lost.
+- Login tokens are kept in memory: after a server restart users must log in again.
+- Messages still waiting to be sent are kept by the open page only: they are lost if the page is refreshed or closed, or on logout.
 
 ## Code layout (`src/main/java/com/messaging/`)
 
