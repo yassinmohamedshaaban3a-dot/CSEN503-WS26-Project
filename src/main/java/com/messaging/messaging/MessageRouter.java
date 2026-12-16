@@ -55,6 +55,53 @@ public class MessageRouter {
     }
 
     private void routeAfterLogin(Client client, Message message) {
+        if (message.getType() == MessageType.MESSAGE) {
+            chat(client, message);
+        } else if (message.getType() == MessageType.ACK) {
+            forwardAck(client, message);
+        }
+    }
+
+    /**
+     * Save first, then confirm to the sender, then pass the message to the receiver.
+     * A message saved before is confirmed again but not passed on again.
+     */
+    private void chat(Client client, Message message) {
+        if (isBlank(message.getId()) || isBlank(message.getTo()) || message.getPayload() == null) {
+            return;   // an incomplete message
+        }
+        // Never believe the "from" the client wrote: use who is logged in on this connection.
+        message.setFrom(client.getUser());
+
+        boolean isNew;
+        try {
+            isNew = delivery.store(message, client.getProtocol().name());
+        } catch (IllegalArgumentException e) {
+            // The receiver is not registered: tell the sender.
+            clients.send(client, Message.sendFail(message.getId(), "No user called " + message.getTo()));
+            return;
+        }
+
+        clients.send(client, Message.serverAck(message.getId()));
+        if (isNew) {
+            statistics.messageStored();
+            clients.sendToUser(message.getTo(), message);
+        } else {
+            statistics.duplicateIgnored();
+        }
+    }
+
+    /** The receiver got a message: tell the person who sent it. */
+    private void forwardAck(Client client, Message ack) {
+        if (isBlank(ack.getId()) || isBlank(ack.getTo())) {
+            return;
+        }
+        ack.setFrom(client.getUser());
+        clients.sendToUser(ack.getTo(), ack);
+    }
+
+    private boolean isBlank(String text) {
+        return text == null || text.isBlank();
     }
 
     private void register(Client client, Message message) {
