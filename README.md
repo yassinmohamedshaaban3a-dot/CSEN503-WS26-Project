@@ -104,8 +104,11 @@ Method: send 10 messages in each mode between two phones and average the "Round-
 
 | Mode | Average round-trip (ms) |
 |---|---|
-| Client-server | _to be measured_ |
-| P2P | _to be measured_ |
+| Client-server | 193 |
+| P2P | 34 |
+
+- Both were measured near the access point. Eight P2P values were 8 to 13 ms; the other two (113 and 140 ms) raise the average.
+- P2P was faster because its messages do not go through the server.
 
 ### 3. Network conditions: distance from the access point
 
@@ -113,8 +116,10 @@ Method: same test in client-server mode, with the phones near the access point a
 
 | Distance | Average round-trip (ms) |
 |---|---|
-| Near (about 1 m) | _to be measured_ |
-| Far (another room) | _to be measured_ |
+| Near (about 1 m) | 193 |
+| Far (another room) | 78 |
+
+- Far was not slower than near in this test, so another room was not enough to add delay. Single values varied a lot (32 to 354 ms), so other Wi-Fi conditions mattered more than distance.
 
 ## Known limitations
 
