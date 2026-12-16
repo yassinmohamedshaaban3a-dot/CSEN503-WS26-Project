@@ -24,6 +24,13 @@ public class ServerStatistics {
     private final AtomicLong messagesStored = new AtomicLong();
     private final AtomicLong duplicatesIgnored = new AtomicLong();
 
+    // What the traffic counters were the last time /stats was opened, used to work out the rates.
+    private long lastTime = System.currentTimeMillis();
+    private long lastFramesIn;
+    private long lastFramesOut;
+    private long lastBytesIn;
+    private long lastBytesOut;
+
     public void connectionOpened() {
         totalConnections.incrementAndGet();
         activeConnections.incrementAndGet();
@@ -55,8 +62,12 @@ public class ServerStatistics {
         duplicatesIgnored.incrementAndGet();
     }
 
+    /**
+     * The totals, and the transmission rates since the last time /stats was opened.
+     * synchronized: two browsers asking at once must not mix up the "last" values.
+     */
     @GetMapping("/stats")
-    public Map<String, Object> stats() {
+    public synchronized Map<String, Object> stats() {
         Map<String, Object> numbers = new LinkedHashMap<>();
         numbers.put("activeConnections", activeConnections.get());
         numbers.put("totalConnections", totalConnections.get());
@@ -67,6 +78,28 @@ public class ServerStatistics {
         numbers.put("badFrames", badFrames.get());
         numbers.put("messagesStored", messagesStored.get());
         numbers.put("duplicatesIgnored", duplicatesIgnored.get());
+
+        long now = System.currentTimeMillis();
+        double seconds = (now - lastTime) / 1000.0;
+        numbers.put("framesInPerSecond", perSecond(framesIn.get() - lastFramesIn, seconds));
+        numbers.put("framesOutPerSecond", perSecond(framesOut.get() - lastFramesOut, seconds));
+        numbers.put("bytesInPerSecond", perSecond(bytesIn.get() - lastBytesIn, seconds));
+        numbers.put("bytesOutPerSecond", perSecond(bytesOut.get() - lastBytesOut, seconds));
+
+        // Remember where we are now, for the next request.
+        lastTime = now;
+        lastFramesIn = framesIn.get();
+        lastFramesOut = framesOut.get();
+        lastBytesIn = bytesIn.get();
+        lastBytesOut = bytesOut.get();
         return numbers;
+    }
+
+    /** An amount divided by the time it took, rounded to one decimal place. */
+    private double perSecond(long amount, double seconds) {
+        if (seconds <= 0) {
+            return 0;
+        }
+        return Math.round(amount / seconds * 10) / 10.0;
     }
 }
