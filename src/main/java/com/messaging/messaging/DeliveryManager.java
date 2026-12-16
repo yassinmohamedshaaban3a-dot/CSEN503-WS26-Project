@@ -1,9 +1,14 @@
 package com.messaging.messaging;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.springframework.stereotype.Component;
 
+import com.messaging.database.model.StoredMessage;
 import com.messaging.database.service.MessagePersistenceService;
 import com.messaging.protocol.Message;
+import com.messaging.protocol.MessageType;
 
 /**
  * Saves the chat messages in the database (Person 3's classes).
@@ -32,5 +37,21 @@ public class DeliveryManager {
             message.setTs(now);
         }
         return isNew;
+    }
+
+    /** Every saved message the user sent or received, oldest first. */
+    public List<Message> historyFor(String user) {
+        List<Message> history = new ArrayList<>();
+        for (StoredMessage saved : database.getHistoryForUser(user)) {
+            Message message = new Message(MessageType.MESSAGE);
+            message.setId(saved.clientMsgId());
+            message.setFrom(saved.sender());
+            message.setTo(saved.recipient());
+            message.setPayload(saved.payload());
+            message.setIv(saved.iv());
+            message.setTs(saved.createdAt());
+            history.add(message);
+        }
+        return history;
     }
 }
