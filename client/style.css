@@ -28,4 +28,10 @@ aside{width:200px;border-right:1px solid var(--line);padding:10px;overflow:auto}
 #messages li small{display:block;color:var(--muted);font-size:.7rem}
 #composer{display:flex;gap:6px;margin-top:8px}#composer input{flex:1}
 small#latency{color:var(--muted);margin-top:4px}
-@media(max-width:600px){aside{width:110px}}
+@media(max-width:600px){
+aside{width:110px}
+header{flex-wrap:wrap}
+#newChat{flex-direction:column}
+.pane input{min-width:0;width:100%}
+#composer input{width:auto}
+}
