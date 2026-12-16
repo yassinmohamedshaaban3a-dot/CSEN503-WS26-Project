@@ -2,14 +2,16 @@
 const PEER_CFG = { host: location.hostname, port: 9000, path: '/peerjs', secure: location.protocol === 'https:' };
 const P2P = { peer: null, conns: {}, onData: null, onStatus: () => {}, waiting: {} };
 
+// PeerJS ids may not contain '.', so write the name as numbers
+const peerId = name => 'csen503-' + [...name].map(c => c.charCodeAt(0)).join('-');
 function p2pStart(username, onData, onStatus) {
   if (P2P.peer) return;                                   // start only once
   P2P.onData = onData; P2P.onStatus = onStatus;
-  const p = P2P.peer = new Peer('csen503-' + username, PEER_CFG);
+  const p = P2P.peer = new Peer(peerId(username), PEER_CFG);
   p.on('open', () => onStatus('p2p ready'));
   p.on('connection', c => p2pWire(c));
-    p.on('disconnected', () => { onStatus('p2p reconnecting…');
-    setTimeout(() => { if (!p.destroyed) p.reconnect(); }, 5000); });
+  p.on('disconnected', () => { onStatus('p2p reconnecting…');
+  setTimeout(() => { if (!p.destroyed) p.reconnect(); }, 5000); });
   p.on('error', e => {
     if (e.type === 'peer-unavailable') {                  // fail the pending send immediately
       for (const id in P2P.waiting) if (String(e.message).includes(id)) { P2P.waiting[id](new Error('user is offline')); delete P2P.waiting[id]; }
@@ -26,13 +28,13 @@ function p2pWire(conn) {
 function p2pSend(to, msg) {
   return new Promise((resolve, reject) => {
     if (!P2P.peer) return reject(new Error('P2P not started'));
-    const id = 'csen503-' + to, c0 = P2P.conns[id];
+    const id = peerId(to), c0 = P2P.conns[id];
     if (c0 && c0.open) { c0.send(msg); return resolve(); }
     const c = P2P.peer.connect(id, { reliable: true });
+    if (!c) return reject(new Error('P2P server is not reachable'));
     p2pWire(c);
     P2P.waiting[id] = reject;
     c.on('open', () => { delete P2P.waiting[id]; c.send(msg); resolve(); });
-    setTimeout(() => { if (P2P.waiting[id]) { delete P2P.waiting[id]; reject(new Error('peer unreachable')); } }, 5000);
+    setTimeout(() => { if (!c.open) { delete P2P.waiting[id]; reject(new Error('peer unreachable')); } }, 5000);
   });
 }
-
