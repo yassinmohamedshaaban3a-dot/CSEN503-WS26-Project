@@ -58,7 +58,7 @@ Message types:
 
 ## Server statistics
 
-`/stats` shows live connections, frames and bytes in and out, stored and duplicate messages, and bad frames.
+`/stats` shows live connections, total frames and bytes in and out, their rates per second since the last refresh, stored and duplicate messages, and bad frames.
 
 ## Additional feature 1: registration and database
 
