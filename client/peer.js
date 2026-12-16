@@ -8,7 +8,8 @@ function p2pStart(username, onData, onStatus) {
   const p = P2P.peer = new Peer('csen503-' + username, PEER_CFG);
   p.on('open', () => onStatus('p2p ready'));
   p.on('connection', c => p2pWire(c));
-  p.on('disconnected', () => { onStatus('p2p reconnecting…'); if (!p.destroyed) p.reconnect(); });
+    p.on('disconnected', () => { onStatus('p2p reconnecting…');
+    setTimeout(() => { if (!p.destroyed) p.reconnect(); }, 5000); });
   p.on('error', e => {
     if (e.type === 'peer-unavailable') {                  // fail the pending send immediately
       for (const id in P2P.waiting) if (String(e.message).includes(id)) { P2P.waiting[id](new Error('user is offline')); delete P2P.waiting[id]; }
