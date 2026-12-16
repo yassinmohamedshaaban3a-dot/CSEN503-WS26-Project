@@ -49,6 +49,8 @@ public class MessageRouter {
             register(client, message);
         } else if (message.getType() == MessageType.LOGIN) {
             login(client, message);
+        } else if (message.getType() == MessageType.SYNC) {
+            syncAfterReconnect(client, message);
         } else {
             clients.send(client, Message.authFail("Please log in first"));
         }
@@ -59,6 +61,8 @@ public class MessageRouter {
             chat(client, message);
         } else if (message.getType() == MessageType.ACK) {
             forwardAck(client, message);
+        } else if (message.getType() == MessageType.SYNC) {
+            sendHistory(client);
         }
     }
 
@@ -136,5 +140,26 @@ public class MessageRouter {
         // One token per user, so logging in on a second device does not sign out the first.
         tokenByUser.putIfAbsent(user, UUID.randomUUID().toString());
         clients.send(client, Message.authOk(tokenByUser.get(user)));
+        sendHistory(client);
+    }
+
+    /**
+     * After a dropped connection the browser sends SYNC with its token instead of a password.
+     * Without the right token, anyone could ask for another user's messages.
+     */
+    private void syncAfterReconnect(Client client, Message message) {
+        String user = message.getFrom();
+        String token = message.getPayload();
+        if (user == null || token == null || !token.equals(tokenByUser.get(user))) {
+            clients.send(client, Message.authFail("Please log in first"));
+            return;
+        }
+        clients.login(client, user);
+        sendHistory(client);
+    }
+
+    /** Sends all the user's messages. The client skips the ones it already has. */
+    private void sendHistory(Client client) {
+        clients.send(client, Message.history(delivery.historyFor(client.getUser())));
     }
 }
