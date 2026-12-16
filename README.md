@@ -1,29 +1,125 @@
 # CSEN503 Real-Time Messaging System
 
-A laptop runs the server and phones on the same Wi-Fi use the browser client.
+A laptop runs the server and phones on the same Wi-Fi chat through a web page in their browser.
+Built with Java 21, Spring Boot (WebSocket), SQLite and plain JavaScript.
 
 ## Running the demo
 
-1. Put the laptop and all phones on the same Wi-Fi (a phone hotspot works).
-2. Find the laptop's IPv4 address with `ipconfig`.
-3. Start the server from the project root (so the `client/` folder is found):
+- Laptop and phones on the same Wi-Fi; allow ports **8080** and **9000** through the firewall.
+- From the project root: `mvn spring-boot:run` (server) and, for P2P, `npx peerjs --port 9000 --path /peerjs`.
+- On each phone open `http://<laptop-ip>:8080` (find the IP with `ipconfig`).
+- Tests: `mvn test`. Live server numbers: `http://<laptop-ip>:8080/stats`.
 
-   ```
-   mvn spring-boot:run
-   ```
+## Design by network layer
 
-4. On each phone, open `http://<laptop-ip>:8080`.
-5. Allow ports 8080 and 9000 through the laptop's firewall.
+| Layer | Decision |
+|---|---|
+| Link | Wi-Fi (802.11): every device joins the same access point or hotspot |
+| Network | IPv4 local addresses; the server listens on `0.0.0.0` so other devices can reach it |
+| Transport | **TCP** (under HTTP and WebSocket) for client-server; **UDP** (under WebRTC) for P2P |
+| Application | HTTP loads the page, then WebSocket carries **JSON** or **CSP/1** messages |
 
-## Peer-to-peer mode (PeerJS signaling server)
+- **Why TCP:** bytes arrive complete and in order, which chat needs.
+- **Why WebSocket:** browsers support it, the connection stays open, and the server can push messages.
+- **Sockets:** Tomcat (inside Spring Boot) accepts the connections; `Server.java` handles connect, frame and disconnect.
+- **Many clients:** Tomcat's thread pool serves them; shared data uses `ConcurrentHashMap`, `synchronized` and `AtomicLong`.
 
-P2P chat uses WebRTC through the PeerJS library. Before the demo, start the
-P2P signaling server on the laptop (port 9000 must be reachable, so check the
-firewall):
+## Application-layer protocols
 
+The login screen chooses the protocol. Both carry the same fields, so users of either one can chat.
+
+**JSON** (`/ws`): one object per WebSocket frame, unused fields left out.
 ```
-npx peerjs --port 9000 --path /peerjs
+{"type":"MESSAGE","id":"a1b2","from":"alice","to":"bob","ts":1733600000000,"payload":"hello"}
 ```
 
-The signaling server only introduces two phones to each other. After that they
-exchange messages directly, without going through the Spring server.
+**CSP/1** (`/ws/custom`): "Chat Simple Protocol", designed by us. Fields have fixed positions.
+```
+CSP1|TYPE|id|from|to|ts|iv|payload
+CSP1|MESSAGE|a1b2|alice|bob|1733600000000||hello
+```
+
+- Every CSP/1 field is percent-encoded, so `|` or a new line typed by a user cannot break a frame.
+- In CSP/1 the old messages of `HISTORY` are frames separated by new lines, inside the payload.
+
+Message types:
+
+- **Client:** `REGISTER`, `LOGIN`, `SYNC` (reconnect, with the login token), `MESSAGE`, `ACK` ("I received it").
+- **Server:** `AUTH_OK` (with the token), `AUTH_FAIL`, `HISTORY`, `SERVER_ACK` ("saved"), `SEND_FAIL` ("not saved").
+
+## Reliability
+
+- **No loss:** the server saves a message *before* sending `SERVER_ACK`; the client resends unconfirmed messages when it reconnects.
+- **No duplication:** every message has a unique id; the database stores an id once and the client skips ids it already shows.
+- **Offline users:** after login or reconnect the server sends the history, so missed messages appear without a refresh.
+- **Closed sockets:** only that connection is removed; a failed send does not affect the others.
+- **Bad or large frames:** a bad frame is ignored; frames up to 128 KB are accepted.
+- **Slow phones:** if a send is stuck for 10 s, or more than 512 KB is waiting, the server stops sending to that phone.
+
+## Additional feature 1: registration and database
+
+- SQLite file `database/messaging.db` with two tables, `users` and `messages`.
+- Passwords are stored as salted PBKDF2-HMAC-SHA256 hashes, never as plain text.
+- Full history is available from any device after logging in.
+- `SYNC` needs the random token given at login, so nobody can ask for another user's messages.
+- More detail: [database/README.md](database/README.md).
+
+## Additional feature 2: peer-to-peer mode
+
+- Uses a WebRTC data channel through the PeerJS library, in reliable mode.
+- The signaling server only introduces the two phones; the messages then go directly between them.
+- P2P messages do not pass through our server, so they are not saved in the database.
+
+| | Client-server | P2P |
+|---|---|---|
+| Path | phone, laptop, phone | phone, phone |
+| Transport | TCP | UDP |
+| Offline receiver | gets it later | send fails |
+| Saved history | yes | no |
+
+## Performance evaluation
+
+### 1. Protocol comparison: frame size in bytes
+
+Measured with the server's own encoders (`from` = alice, `to` = bob, 32-character id).
+
+| Message text | JSON | CSP/1 | CSP/1 compared with JSON |
+|---|---|---|---|
+| `hello` | 121 | 76 | 37% smaller |
+| 32-character English sentence | 148 | 117 | 21% smaller |
+| 100 characters, no spaces | 216 | 171 | 21% smaller |
+| Short Arabic greeting | 142 | 149 | 5% larger |
+
+- CSP/1 is smaller because it does not repeat field names.
+- Percent-encoding makes each space 3 bytes and each Arabic letter 6 bytes, so CSP/1 loses for Arabic text.
+
+### 2. Latency: client-server against P2P
+
+Method: send 10 messages in each mode between two phones and average the "Round-trip" time shown under the message box.
+
+| Mode | Average round-trip (ms) |
+|---|---|
+| Client-server | _to be measured_ |
+| P2P | _to be measured_ |
+
+### 3. Network conditions: distance from the access point
+
+Method: same test in client-server mode, with the phones near the access point and then far from it.
+
+| Distance | Average round-trip (ms) |
+|---|---|
+| Near (about 1 m) | _to be measured_ |
+| Far (another room) | _to be measured_ |
+
+## Known limitations
+
+- Traffic is plain `http`/`ws`, so it is not encrypted on the network.
+- Login tokens are kept in memory: after a server restart users must log in again, and messages still waiting to be sent are lost.
+
+## Code layout
+
+| Path | Contents |
+|---|---|
+| `src/main/java/com/messaging/` | `Server.java` and the `config`, `protocol`, `messaging`, `statistics`, `database` packages |
+| `client/` | web page |
+| `src/test/` | tests |
