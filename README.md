@@ -6,7 +6,7 @@ Built with Java 21, Spring Boot (WebSocket), SQLite and plain JavaScript.
 ## Running the demo
 
 - Laptop and phones on the same Wi-Fi; allow ports **8080** and **9000** through the firewall.
-- From the project root: `mvn spring-boot:run` (server) and, for P2P, `npx peerjs --port 9000 --path /peerjs`.
+- From the project root: `mvn spring-boot:run` (server) and, for P2P, `npx -p peer peerjs --port 9000 --path /peerjs` (needs Node.js; the first run needs internet).
 - On each phone open `http://<laptop-ip>:8080` (find the IP with `ipconfig`).
 - Tests: `mvn test`. Live server numbers: `http://<laptop-ip>:8080/stats`.
 
